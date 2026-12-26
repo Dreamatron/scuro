@@ -111,7 +111,9 @@ export function study({ width: iw, height: ih, luma }, { size, contrast, tone, s
     if (sum / Math.ceil(light.length / 7) > 0.585) lo = bend; else hi = bend;
   }
   bend = tone?.bend ?? 1 + (bend - 1) * 0.8;
-  const dark = light.map((v, i) => clamp((1 - v ** bend) * 1.12 - 0.07, 0, 1) * clamp((1 - flat[i]) * 14, 0, 1)); // white stays paper
+  // White stays paper, and black stays black: there is no form in it to bring out.
+  const pitch = pitchBlack(luma.map((v, i) => Math.max(v, flat[i])), iw, ih, share);
+  const dark = light.map((v, i) => Math.max(pitch[i], clamp((1 - v ** bend) * 1.12 - 0.07, 0, 1) * clamp((1 - flat[i]) * 14, 0, 1)));
 
   const cols = Math.ceil(width * GRID), rows = Math.ceil(height * GRID);
   const small = new Float32Array(cols * rows), soft = blur(flat, iw, ih, Math.max(0.6, 0.35 / scale));
@@ -163,9 +165,18 @@ export function study({ width: iw, height: ih, luma }, { size, contrast, tone, s
     const i = y * iw + x, j = Math.min(sr - 1, Math.floor(((y + 0.5) * scale * GRID) / 2)) * sc + Math.min(sc - 1, Math.floor(((x + 0.5) * scale * GRID) / 2)), into = cast.depth[j];
     if (dark[i] < BARE) continue;
     const d = dark[i], lift = into > 0 ? (0.11 + 0.3 * d * (1 - d)) * (1 - cast.core[j]) * clamp(into / cast.band, 0, 1) * clamp(2 - into / cast.band / 4, 0, 1) : 0.06 * cast.near[j];
-    dark[i] = clamp(d + shape * ((1 - d) * 0.68 * cast.core[j] - lift), 0, 1);
+    dark[i] = clamp(d + shape * ((1 - d) * 0.68 * cast.core[j] - lift * (1 - pitch[i])), 0, 1);
   }
   return { width, height, scale, iw, ih, tone: { lo, hi, bend, strong, busy, ...(cast && { shade: cast.shade }) }, depth, core, band: cast?.band, dark, cols, rows, angle, sure, ex, ey, detail: detail.map((v) => clamp(v / busy, 0, 1)) };
+}
+
+/**
+ * Where the picture is black and empty, 0 to 1: a night sky, an unlit wall. `tone` is black in
+ * itself, not only the darkest of its picture, so an ordinary shadow keeps its core.
+ */
+function pitchBlack(tone, iw, ih, share) {
+  const deep = Float32Array.from(tone, (v) => clamp((0.09 - v) / 0.045, 0, 1)), room = blur(deep, iw, ih, 3 * share);
+  return deep.map((v, i) => v * clamp((room[i] - 0.45) * 4, 0, 1));
 }
 
 /** A map half as fine as `from`, which has `wide` cells to a row. */
@@ -234,7 +245,8 @@ export function sheet(picture, options = {}) {
       // Where the ruler has turned, lines crowd together, so fewer of them are needed.
       // In empty areas the crowding is left to show, as a dark fold.
       const calm = 1 - clamp(sure[cell(x, y)] * 4, 0, 1) * 0.999;
-      const want = Math.min(1, 0.02 + darkness(x, y) * 1.02) * clamp(gap / o.step, 0.02, 1.2) ** (1 - 0.75 * calm);
+      // In full black none is left out, or a thread of paper would show.
+      const ink = darkness(x, y), want = ink > 0.97 ? 1 : Math.min(1, 0.02 + ink * 1.02) * clamp(gap / o.step, 0.02, 1.2) ** (1 - 0.75 * calm);
       on[i - a] = want > Math.max(BARE, rank + (i > a && on[i - a - 1] ? -0.025 : 0.02)) ? 1 : 0;
     }
     smooth(on, 5, 8);

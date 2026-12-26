@@ -2,7 +2,7 @@
 
 Give it a picture. One line of light will draw it, over and over.
 
-![A cat's face, half drawn, its shadows first, with a curved line of blue light still at work](preview.png)
+![A cat's face, half drawn, its shadows first, with one fine curved line still at work](preview.png)
 
 **[dreamatron.ai/scuro](https://www.dreamatron.ai/scuro)**
 
@@ -35,7 +35,7 @@ drawing saves as a PNG, or as an SVG that a pen plotter can follow.
 3. It draws the shadows first. The core shadow, the dark band where a form turns
    away from the light, comes before the rest of the shadow, which stays a little
    lighter where light bounces back. Cast shadows keep a crisp edge. Halftones
-   and lights come last.
+   and lights come last. What is black and empty, like an unlit wall, stays black.
 4. It works patch by patch. In a patch the ruler moves 0.3 mm at a time and turns
    toward the forms.
 5. The pen comes down only where the paper is still too light. The line's width

@@ -133,7 +133,7 @@ export class Story {
     const side = new Path2D(edge);
     side.lineTo(width + 9, height + 9); side.lineTo(width + 9, -9); side.closePath();
     c.save(); c.clip(side); c.drawImage(drawn, 0, 0, width, height); c.restore();
+    if (part < 1) { c.save(); c.shadowColor = '#fff'; c.shadowBlur = 3 * k; c.lineWidth = 1.2 * k; c.strokeStyle = '#fff'; c.stroke(edge); c.restore(); }
     c.lineWidth = 0.42 * k; c.strokeStyle = LOOK.ink; c.stroke(edge);
-    if (part < 1) { c.save(); c.shadowColor = '#1c2fff'; c.shadowBlur = 3 * k; c.lineWidth = 0.5 * k; c.strokeStyle = '#fff'; c.stroke(edge); c.restore(); }
   }
 }

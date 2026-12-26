@@ -61,7 +61,7 @@ export function paintBoot(c, { iris, width, height, dpr = 1, t, closing, progres
       const before = shutting - i * 0.017;
       if (before < SHUT) continue;
       const was = sweepAt(before, height), points = along(was.y, was.turn * (1 + i * 0.1));
-      c.strokeStyle = `rgba(${i < 4 ? '128,144,255' : '40,58,255'},${0.5 * (1 - i / 15) ** 1.3})`; c.lineWidth = 1;
+      c.strokeStyle = `rgba(${ON_BLACK.halo},${(i < 4 ? 0.3 : 0.17) * (1 - i / 15) ** 1.3})`; c.lineWidth = 1;
       c.beginPath(); for (const p of points) c.lineTo(...p); c.stroke();
     }
     paintBeam(c, along(at.y, at.turn), { px: 1 + flash * 0.9, look: ON_BLACK });
@@ -78,7 +78,7 @@ export function paintBoot(c, { iris, width, height, dpr = 1, t, closing, progres
   }
   // The point everything starts from.
   if (t < 0.75) {
-    const y = cy + f(0), r = 5.5 * unit * settle(t / 0.16) * (1 - smooth((t - 0.3) / 0.4)), wide = 90 * unit * settle(t / 0.3), light = c.createRadialGradient(cx, y, 0, cx, y, wide || 1), a = settle(t / 0.12) * (1 - smooth((t - 0.25) / 0.5));
+    const y = cy + f(0), r = 5.5 * unit * settle(t / 0.16) * (1 - smooth((t - 0.3) / 0.4)), wide = 90 * unit * settle(t / 0.3), light = c.createRadialGradient(cx, y, 0, cx, y, wide || 1), a = ON_BLACK.glow * settle(t / 0.12) * (1 - smooth((t - 0.25) / 0.5));
     light.addColorStop(0, `rgba(${ON_BLACK.halo},${0.6 * a})`); light.addColorStop(0.25, `rgba(${ON_BLACK.halo},${0.16 * a})`); light.addColorStop(1, `rgba(${ON_BLACK.halo},0)`);
     c.fillStyle = light; c.fillRect(cx - wide, y - wide, wide * 2, wide * 2);
     c.fillStyle = '#fff'; c.beginPath(); c.moveTo(cx, y - r); c.lineTo(cx + r, y); c.lineTo(cx, y + r); c.lineTo(cx - r, y); c.fill();

@@ -101,7 +101,7 @@ export class Player {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, w, h);
     if (!this.lit) return;
-    // Blue on the paper, white on the desk round it.
+    // Dark on the paper, white on the desk round it.
     const paper = [(sheet.left - box.left) * d, (sheet.top - box.top) * d, sheet.width * d, sheet.height * d].map(Math.round);
     for (const look of [this.desk, this.stage.look]) {
       c.save();

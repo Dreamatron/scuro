@@ -22,7 +22,7 @@ out vec4 light; out vec3 across;
 const float PI = 3.14159265;
 float ease(float v) { float x = clamp(v, 0., 1.); return x * x * x * (x * (x * 6. - 15.) + 10.); }
 float settle(float v) { float x = 1. - clamp(v, 0., 1.); return 1. - x * x * x; }
-vec3 hue(float p) { return p < .5 ? mix(vec3(.10, .16, 1.), vec3(.42, .5, 1.), p * 2.) : mix(vec3(.42, .5, 1.), vec3(.95, .965, 1.), p * 2. - 1.); }
+float bright(float p) { return p < .5 ? mix(.17, .5, p * 2.) : mix(.5, .965, p * 2. - 1.); } // the far lines are dim, the near ones white
 vec3 swayed(vec3 p) {
   vec2 a = vec2(p.y * lean.x - p.z * lean.y, p.y * lean.y + p.z * lean.x);
   return vec3(p.x * lean.z + a.y * lean.w, a.x, a.y * lean.z - p.x * lean.w);
@@ -49,7 +49,7 @@ void main() {
   float half_ = thick * clamp(nearer, .8, 1.7), blur = 1. + dpr * unit * 2.8 * twist * smoothstep(.12, .6, abs(depth));
   float w = half_ + blur;
   across = vec3(gl_VertexID % 2 == 0 ? -w : w, half_, blur);
-  light = vec4(hue(clamp(depth / .3 + .52, 0., 1.)), strength * half_ / (half_ + (blur - 1.) * .55));
+  light = vec4(vec3(bright(clamp(depth / .3 + .52, 0., 1.))), strength * half_ / (half_ + (blur - 1.) * .55));
   vec2 at = a * dpr + vec2(-dir.y, dir.x) * across.x;
   gl_Position = strength < .003 && r > 1. ? vec4(2., 2., 2., 1.) : vec4(at / (size * dpr * .5) * vec2(1., -1.), 0., 1.);
 }`;

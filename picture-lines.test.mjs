@@ -234,6 +234,15 @@ test('the core is the darkest band, and it runs along the edge of the shadow', (
   assert.ok(along / all > 0.8, `${Math.round((along / all) * 100)}% of the core runs along it`);
 });
 
+test('black and empty stays black, with no line left out', () => {
+  // The same ball, lit, in front of a wall that is black in itself, and of one that is only dark.
+  const [black, dark] = [0.03, 0.2].map((wall) => sheet({ ...wide, luma: wide.luma.map((v, i) => (Math.hypot((i % 300) - 150, Math.floor(i / 300) - 100) < 60 ? 0.35 + v : wall)) }, { size, contrast: 0.8 }));
+  const wall = ({ map }) => Math.min(...Array.from({ length: 40 }, (_, y) => map.dark[(y * 5) * map.iw + 20]));
+  assert.ok(wall(black) > 0.99, `${wall(black)}`); assert.ok(wall(dark) < 0.97, `${wall(dark)}`);
+  const ink = ({ strokes }) => strokes.reduce((sum, s) => sum + (s.points.every(([x]) => x < 20) ? (s.s1 - s.s0) * s.width : 0), 0);
+  assert.ok(ink(black.draw()) > ink(dark.draw()) * 1.1);
+});
+
 test('shadows can be left out', () => {
   const { map } = sheet(wide, { size, shape: 0 });
   assert.equal(map.depth, null);

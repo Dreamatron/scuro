@@ -2,9 +2,9 @@
 
 import { RULER } from './ruler-lines.mjs';
 
-/** On the paper, where light has to be a colour, and on the dark round it. */
-export const ON_PAPER = { ink: '#121211', paper: '#fbfbf8', core: '28,47,255', halo: '58,82,255' };
-export const ON_BLACK = { ink: '#ececec', paper: '#050505', core: '255,255,255', halo: '74,98,255' };
+/** On the paper light is the paper itself: it lifts the ink round a fine dark line. On the dark it is white. `glow` is how strong it is. */
+export const ON_PAPER = { ink: '#121211', paper: '#fbfbf8', core: '18,18,17', halo: '251,251,248', glow: 2.2 };
+export const ON_BLACK = { ink: '#ececec', paper: '#050505', core: '255,255,255', halo: '255,255,255', glow: 0.5 };
 
 const REACH = RULER.half, EDGE = [];
 for (let s = -REACH; s <= REACH; s += 2.5) EDGE.push([s, RULER.f(s)]);
@@ -41,7 +41,7 @@ export function paintLight(c, pose, { px = 0, at = 0, look = ON_PAPER, alpha = 1
   edge(c);
   for (const [mm, pixels, strength] of core ? [...GLOW, CORE] : [CORE]) {
     c.lineWidth = Math.max(mm, pixels * px);
-    c.strokeStyle = falloff(c, strength === 1 ? look.core : look.halo, at, strength * alpha);
+    c.strokeStyle = strength === 1 ? falloff(c, look.core, at, alpha) : falloff(c, look.halo, at, strength * look.glow * alpha);
     c.stroke();
   }
   c.restore();
@@ -49,8 +49,8 @@ export function paintLight(c, pose, { px = 0, at = 0, look = ON_PAPER, alpha = 1
 
 /** The pen: a small lit diamond. */
 export function paintPoint(c, [x, y], { px = 0, look = ON_PAPER, alpha = 1 } = {}) {
-  const r = Math.max(1.1, 3.6 * px), wide = r * 6, g = c.createRadialGradient(x, y, 0, x, y, wide);
-  g.addColorStop(0, `rgba(${look.halo},${0.55 * alpha})`); g.addColorStop(0.3, `rgba(${look.halo},${0.16 * alpha})`); g.addColorStop(1, `rgba(${look.halo},0)`);
+  const r = Math.max(1.1, 3.6 * px), wide = r * 6, g = c.createRadialGradient(x, y, 0, x, y, wide), lit = Math.min(1.6, look.glow) * alpha;
+  g.addColorStop(0, `rgba(${look.halo},${0.55 * lit})`); g.addColorStop(0.3, `rgba(${look.halo},${0.16 * lit})`); g.addColorStop(1, `rgba(${look.halo},0)`);
   c.save();
   c.fillStyle = g; c.fillRect(x - wide, y - wide, wide * 2, wide * 2);
   c.fillStyle = `rgba(${look.core},${alpha})`;
@@ -66,7 +66,7 @@ export function paintBeam(c, points, { px = 1, look = ON_BLACK, alpha = 1 } = {}
   for (const [x, y] of points) c.lineTo(x, y);
   for (const [, pixels, strength] of [...GLOW, CORE]) {
     c.lineWidth = pixels * px;
-    c.strokeStyle = `rgba(${strength === 1 ? look.core : look.halo},${strength * alpha})`;
+    c.strokeStyle = strength === 1 ? `rgba(${look.core},${alpha})` : `rgba(${look.halo},${strength * look.glow * alpha})`;
     c.stroke();
   }
   c.restore();

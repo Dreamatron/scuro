@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400&display=swap">
 <style>
-:root{color-scheme:dark;--ground:#050505;--ink:#ececec;--soft:#a9a9a9;--hair:#ececec3d;--faint:#ececec1c;--blue:#1c2fff;--lit:#6f82ff;--arrive:cubic-bezier(.16,1,.3,1)}
+:root{color-scheme:dark;--ground:#050505;--ink:#ececec;--soft:#a9a9a9;--hair:#ececec3d;--faint:#ececec1c;--glow:#ececec66;--arrive:cubic-bezier(.16,1,.3,1)}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--ground);scrollbar-color:#4a4a4a var(--ground)}
 body{margin:0;background:var(--ground);color:var(--ink);font:300 16px/1.5 Bahnschrift,"DIN Alternate",Barlow,"Segoe UI",sans-serif;overflow-x:clip}
@@ -44,26 +44,26 @@ h1 .small{display:none}
 /* While the lines are worked out, the line comes down the picture as far as the work has. */
 #sweep{position:absolute;inset:0;overflow:clip;opacity:0;transition:opacity .2s}
 .working #sweep{opacity:1}
-#sweep svg{position:absolute;left:0;top:calc(var(--share,0)*100%);width:100%;height:28px;margin-top:-14px;overflow:visible;transition:top .28s linear;filter:drop-shadow(0 0 7px var(--blue)) drop-shadow(0 0 18px var(--blue))}
+#sweep svg{position:absolute;left:0;top:calc(var(--share,0)*100%);width:100%;height:28px;margin-top:-14px;overflow:visible;transition:top .28s linear;filter:drop-shadow(0 0 7px var(--glow)) drop-shadow(0 0 18px var(--glow))}
 #sweep path{fill:none;stroke:#fff;stroke-width:1.6;vector-effect:non-scaling-stroke}
 #sweep::after{content:"";position:absolute;inset:calc(var(--share,0)*100%) 0 0;background:#050505b3;transition:top .28s linear}
 .unroll #page{animation:unroll .62s var(--arrive)}
 @keyframes unroll{from{clip-path:inset(50% 0)}to{clip-path:inset(0)}}
-.drop #sheet{outline:2px solid var(--lit);outline-offset:14px}
+.drop #sheet{outline:2px solid var(--ink);outline-offset:14px}
 .bar{display:flex;gap:16px;align-items:center;width:100%;margin-top:9px}
 .bar input{flex:1}
 #play{flex:none;width:46px;padding:0}
 #count{min-width:3.6em}
 
 button{font:inherit;min-height:46px;padding:0;color:var(--ink);background:none;border:1px solid var(--hair);border-radius:0;cursor:pointer;transition:background .18s,color .18s,border-color .18s,box-shadow .18s}
-button:hover{border-color:var(--ink);box-shadow:0 0 0 3px #1c2fff8c}
+button:hover{border-color:var(--ink);box-shadow:0 0 0 3px var(--faint)}
 button:active{background:var(--ink);color:var(--ground);border-color:var(--ink)}
 button:disabled{opacity:.6;cursor:progress}
 /* The visitor's own picture goes in the row with the others: the one white square. */
 #pick{background:var(--ink);color:var(--ground);border-color:var(--ink)}
 #pick .sign{width:50%;height:auto;aspect-ratio:1;stroke-width:.95}
-#pick:hover{background:#fff;box-shadow:0 0 0 4px var(--blue),0 0 34px #1c2fffb3}
-:focus-visible{outline:2px solid var(--lit);outline-offset:3px}
+#pick:hover{background:#fff;box-shadow:0 0 0 4px var(--hair),0 0 34px var(--glow)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 #tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,92px);justify-content:start;gap:10px;width:100%}
 #tiles button{padding:0;aspect-ratio:1;min-height:0;overflow:hidden}
 #tiles :is(img,canvas){display:block;width:100%;height:100%;object-fit:cover;filter:grayscale(1) brightness(.72);transition:filter .25s}
@@ -77,13 +77,13 @@ button:disabled{opacity:.6;cursor:progress}
 #strip [aria-pressed=true]{color:var(--ink);background:linear-gradient(var(--ink),var(--ink)) 50% 100%/100% 2px no-repeat var(--ground)}
 /* A problem is told on the drawing, right above the pictures it is about. */
 #note{position:absolute;z-index:2;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:9px 14px;background:var(--ground);font-size:15px}#note:empty{display:none}
-/* One diamond is one part of the work: an outline while it waits, white once it is in, blue as it lands. */
+/* One diamond is one part of the work: an outline while it waits, white once it is in. */
 #work{display:flex;justify-content:space-between;height:14px;align-items:center;padding-inline:3px}
 #work i{width:7px;height:7px;border:1px solid #ececec52;transform:rotate(45deg)}
 #work[data-idle]{opacity:.5}
 #work i.in{background:var(--ink);border-color:var(--ink)}
 @media(prefers-reduced-motion:no-preference){#work i.in{animation:land .62s cubic-bezier(.65,0,.25,1)}}
-@keyframes land{0%{transform:rotate(45deg) scale(.6);background:#5c5d5c;box-shadow:0 0 0 0 var(--blue)}45%{transform:rotate(135deg) scale(1.25);background:#fff;box-shadow:0 0 0 2.5px var(--blue)}100%{transform:rotate(225deg);box-shadow:0 0 0 0 var(--blue)}}
+@keyframes land{0%{transform:rotate(45deg) scale(.6);background:#5c5d5c;box-shadow:0 0 0 0 var(--glow)}45%{transform:rotate(135deg) scale(1.25);background:#fff;box-shadow:0 0 0 2.5px var(--glow)}100%{transform:rotate(225deg);box-shadow:0 0 0 0 var(--glow)}}
 .set{display:grid}
 .set label.ends{display:grid;grid-template-columns:20px minmax(0,1fr) 20px;gap:16px;align-items:center;min-height:44px;color:var(--soft)}
 .ends .sign{width:20px;height:20px}
@@ -93,14 +93,17 @@ input[type=range]::-webkit-slider-runnable-track{height:1px;background:linear-gr
 input[type=range]::-moz-range-track{height:1px;background:linear-gradient(90deg,var(--ink) var(--p),var(--hair) var(--p))}
 input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-6px;background:var(--ink);border:0;border-radius:0;box-shadow:0 0 0 4px var(--ground);transform:rotate(45deg);transition:box-shadow .18s}
 input[type=range]::-moz-range-thumb{width:13px;height:13px;background:var(--ink);border:0;border-radius:0;box-shadow:0 0 0 4px var(--ground);transform:rotate(45deg)}
-input[type=range]:is(:hover,:active)::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--blue)}
-input[type=range]:is(:hover,:active)::-moz-range-thumb{box-shadow:0 0 0 3px var(--blue)}
-/* Which colours count as light: all kept apart, plain grey, or one of three. */
+input[type=range]:is(:hover,:active)::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--glow)}
+input[type=range]:is(:hover,:active)::-moz-range-thumb{box-shadow:0 0 0 3px var(--glow)}
+/* Which colours count as light: all kept apart, plain grey, or one of three, by its letter. */
 #mix{display:flex;border:0;margin:0;padding:0}
 #mix label{flex:1;display:grid;place-items:center;height:44px;cursor:pointer}
 #mix input{appearance:none;width:14px;height:14px;margin:0;background:var(--c);transform:rotate(45deg);cursor:pointer;opacity:.62;transition:opacity .18s,box-shadow .18s}
 #mix label:hover input{opacity:1}
 #mix input:checked{opacity:1;box-shadow:0 0 0 3px var(--ground),0 0 0 4px var(--ink)}
+#mix input[data-letter]{display:grid;place-items:center;width:20px;height:24px;transform:none;background:none}
+#mix input[data-letter]::before{content:attr(data-letter);font-size:14px;line-height:1}
+#mix input[data-letter]:checked{box-shadow:0 1px 0 var(--ink)}
 
 #how ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(12px,1.6vw,24px)}
 #how canvas{display:block;width:100%;aspect-ratio:4/3;background:#0d0d0d}
@@ -132,7 +135,7 @@ h1 path{stroke-dasharray:1.1}
 [data-arriving] #panel>*{animation:rise .8s var(--arrive) backwards}
 [data-arriving] #panel>:nth-child(1){animation-delay:.3s}[data-arriving] #panel>:nth-child(2){animation-delay:.38s}[data-arriving] #panel>:nth-child(3){animation-delay:.44s}
 @keyframes trace{from{stroke-dashoffset:1.1}to{stroke-dashoffset:0}}
-@keyframes cool{0%,45%{stroke:var(--lit)}}
+@keyframes cool{0%,45%{stroke:#fff}}
 @keyframes draw{from{clip-path:inset(-20px 50%)}to{clip-path:inset(-20px 0)}}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}}
 }
@@ -183,11 +186,11 @@ h1 path{stroke-dasharray:1.1}
             <label class="ends" title="Dark folds"><input id="folds" type="range" min="0" max="1.8" step="0.1" value="1" aria-label="Dark folds"></label>
             <label class="ends" title="Speed"><input id="speed" type="range" min="0" max="100" value="55" aria-label="Speed"></label>
             <div id="mix" role="radiogroup" aria-label="Which colours look light">
-              <label title="Keep colours apart" style="--c:linear-gradient(135deg,#e0503f 34%,#45a86c 34% 66%,#4a6bff 66%)"><input type="radio" name="mix" value="auto" aria-label="Keep colours apart" checked></label>
+              <label title="Keep colours apart" style="--c:linear-gradient(135deg,#ececec 34%,#8d8d8d 34% 66%,#404040 66%)"><input type="radio" name="mix" value="auto" aria-label="Keep colours apart" checked></label>
               <label title="Plain grey" style="--c:#8d8d8d"><input type="radio" name="mix" value="natural" aria-label="Plain grey"></label>
-              <label title="Reds look light" style="--c:#e0503f"><input type="radio" name="mix" value="red" aria-label="Reds look light"></label>
-              <label title="Greens look light" style="--c:#45a86c"><input type="radio" name="mix" value="green" aria-label="Greens look light"></label>
-              <label title="Blues look light" style="--c:#4a6bff"><input type="radio" name="mix" value="blue" aria-label="Blues look light"></label>
+              <label title="Reds look light"><input type="radio" data-letter="R" name="mix" value="red" aria-label="Reds look light"></label>
+              <label title="Greens look light"><input type="radio" data-letter="G" name="mix" value="green" aria-label="Greens look light"></label>
+              <label title="Blues look light"><input type="radio" data-letter="B" name="mix" value="blue" aria-label="Blues look light"></label>
             </div>
           </div>
         </form>
