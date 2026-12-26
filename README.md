@@ -1,10 +1,10 @@
-# S K E T C H
+# S C U R O
 
 Give it a picture. One line of light will draw it, over and over.
 
 ![A cat's face, half drawn, its shadows first, with a curved line of blue light still at work](preview.png)
 
-**[dreamatron.ai/sketch](https://www.dreamatron.ai/sketch)**
+**[dreamatron.ai/scuro](https://www.dreamatron.ai/scuro)**
 
 Every line is a trace of the same rigid curved edge, drawn with the same pen.
 Darkness comes only from how close the lines sit. The method comes from a

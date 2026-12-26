@@ -1,9 +1,9 @@
 {
-  "name": "sketch",
+  "name": "scuro",
   "version": "1.0.0",
   "private": true,
   "description": "Draws any picture with one wavy ruler and one pen.",
-  "homepage": "https://www.dreamatron.ai/sketch",
+  "homepage": "https://www.dreamatron.ai/scuro",
   "type": "module",
   "scripts": {
     "start": "node serve.mjs",

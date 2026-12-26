@@ -2,7 +2,7 @@
 <html lang="en" data-boot>
 <head>
 <meta charset="utf-8">
-<title>S K E T C H</title>
+<title>S C U R O</title>
 <meta name="description" content="Give it a picture. One line of light will draw it, over and over.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400&display=swap">
@@ -144,7 +144,7 @@ h1 path{stroke-dasharray:1.1}
   <section id="top" class="band">
     <div class="wide">
       <header>
-        <h1 aria-label="Sketch"></h1>
+        <h1 aria-label="Scuro"></h1>
         <svg class="edge" preserveAspectRatio="none" aria-hidden="true"></svg>
       </header>
       <div id="bench">
@@ -253,7 +253,7 @@ function say(text = '', { seen = true } = {}) {
 // ------------------------------------------------------------- the title
 
 $('page').ownerDocument.querySelector('h1').append(...[['large', { wide: 16.92, weight: 0.34 }], ['small', { wide: 8.74, weight: 0.5 }]].map(([name, shape]) => {
-  const s = lettering('SKETCH', shape);
+  const s = lettering('SCURO', shape);
   s.classList.add(name);
   return s;
 }));
@@ -489,7 +489,7 @@ async function save(kind) {
   const button = $(kind);
   button.disabled = true;
   await new Promise((r) => setTimeout(r, 30)); // so the button is seen to change
-  const filename = `sketch-${choice === 'own' ? 'mine' : choice}-${seed}.${kind}`;
+  const filename = `scuro-${choice === 'own' ? 'mine' : choice}-${seed}.${kind}`;
   try {
     const data = kind === 'svg' ? new Blob([svg()], { type: 'image/svg+xml' }) : await png();
     if (!downloads) return await byHand(kind === 'png' ? data : null);
