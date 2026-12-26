@@ -1,0 +1,12 @@
+{
+  "name": "sketch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Draws any picture with one wavy ruler and one pen.",
+  "homepage": "https://www.dreamatron.ai/sketch",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test"
+  }
+}
