@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>S K E T C H</title>
-<meta name="description" content="Give it a picture. One wavy ruler and one pen will draw it, line by line.">
+<meta name="description" content="Give it a picture. One line of light will draw it, over and over.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400&display=swap">
 <style>
@@ -29,7 +29,7 @@ h1 .small{display:none}
 #bench{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:22px clamp(22px,3vw,48px);align-items:start}
 #over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #stage{display:grid;gap:12px;justify-items:center}
-/* The ruler slides under the title and the controls, never over them. */
+/* The line of light passes under the title and the controls, never over them. */
 #panel,.bar,#tiles{position:relative;z-index:2;background:var(--ground);box-shadow:0 0 0 10px var(--ground)}
 #panel{display:grid;gap:16px}
 #sheet{--shape:451/300;position:relative;width:min(100%,calc((100dvh - 345px)*var(--shape)));min-width:min(100%,220px);aspect-ratio:var(--shape);background:#0b0b0b;transition:background .3s}
@@ -41,7 +41,7 @@ h1 .small{display:none}
 #sheet>i{position:absolute;width:16px;height:16px;border:solid var(--ink);border-width:0;opacity:.7;pointer-events:none}
 #sheet>i:nth-of-type(1){left:-9px;top:-9px;border-width:1px 0 0 1px}#sheet>i:nth-of-type(2){right:-9px;top:-9px;border-width:1px 1px 0 0}
 #sheet>i:nth-of-type(3){right:-9px;bottom:-9px;border-width:0 1px 1px 0}#sheet>i:nth-of-type(4){left:-9px;bottom:-9px;border-width:0 0 1px 1px}
-/* While the lines are worked out, the ruler's edge comes down the picture as far as the work has. */
+/* While the lines are worked out, the line comes down the picture as far as the work has. */
 #sweep{position:absolute;inset:0;overflow:clip;opacity:0;transition:opacity .2s}
 .working #sweep{opacity:1}
 #sweep svg{position:absolute;left:0;top:calc(var(--share,0)*100%);width:100%;height:28px;margin-top:-14px;overflow:visible;transition:top .28s linear;filter:drop-shadow(0 0 7px var(--blue)) drop-shadow(0 0 18px var(--blue))}
@@ -150,7 +150,7 @@ h1 path{stroke-dasharray:1.1}
       <div id="bench">
         <div id="stage">
           <div id="sheet">
-            <canvas id="page" role="img" aria-label="The ink drawing, made from traces of one curved ruler edge"></canvas>
+            <canvas id="page" role="img" aria-label="The ink drawing, made of one curve, traced over and over"></canvas>
             <canvas id="photo" aria-hidden="true"></canvas>
             <div id="sweep" aria-hidden="true"><svg preserveAspectRatio="none"></svg></div>
             <i></i><i></i><i></i><i></i>
@@ -173,7 +173,7 @@ h1 path{stroke-dasharray:1.1}
             <button id="svg" type="button" data-sign="svg" title="Save the lines (SVG)"></button>
             <button id="fresh" type="button" data-sign="dice" title="Draw it another way"></button>
             <button id="compare" type="button" data-sign="eye" title="See the original" aria-pressed="false"></button>
-            <button id="tools" type="button" data-sign="tools" title="Show the ruler and pen" aria-pressed="true"></button>
+            <button id="tools" type="button" data-sign="tools" title="Show the line of light" aria-pressed="true"></button>
             <button id="restore" type="button" data-sign="reset" title="Put the settings back"></button>
           </div>
           <div class="set">
@@ -198,13 +198,13 @@ h1 path{stroke-dasharray:1.1}
   <section id="how" class="band">
     <div class="wide">
       <svg class="edge" preserveAspectRatio="none" aria-hidden="true" style="margin-block:0 34px"></svg>
-      <h2 class="unseen">How a ruler makes a picture</h2>
+      <h2 class="unseen">How one line makes a picture</h2>
       <ol id="story">
-        <li><canvas role="img" aria-label="One wavy line is traced along the ruler"></canvas><p aria-hidden="true"><i></i></p></li>
-        <li><canvas role="img" aria-label="The ruler moves a little each time, and the lines run side by side"></canvas><p aria-hidden="true"><i></i><i></i></p></li>
-        <li><canvas role="img" aria-label="The ruler turns a little each time, and one side closes into a dark fold"></canvas><p aria-hidden="true"><i></i><i></i><i></i></p></li>
+        <li><canvas role="img" aria-label="One wavy line is traced"></canvas><p aria-hidden="true"><i></i></p></li>
+        <li><canvas role="img" aria-label="It moves a little each time, and the lines run side by side"></canvas><p aria-hidden="true"><i></i><i></i></p></li>
+        <li><canvas role="img" aria-label="It turns a little each time, and one side closes into a dark fold"></canvas><p aria-hidden="true"><i></i><i></i><i></i></p></li>
         <li><canvas role="img" aria-label="Lines are left out where a ball catches the light"></canvas><p aria-hidden="true"><i></i><i></i><i></i><i></i></p></li>
-        <li><canvas role="img" aria-label="The picture on one side of the ruler's edge, and its lines on the other"></canvas><p aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p></li>
+        <li><canvas role="img" aria-label="The picture on one side of the line, and its drawing on the other"></canvas><p aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p></li>
       </ol>
     </div>
   </section>
@@ -258,7 +258,7 @@ $('page').ownerDocument.querySelector('h1').append(...[['large', { wide: 16.92, 
   return s;
 }));
 
-/** The ruler's edge as a hairline across a box. */
+/** The line, as a hairline across a box. */
 function drawEdge(svg) {
   const w = svg.clientWidth, k = 2.6, y = (x) => 14 + RULER.f((x - w / 2) / k) * 1.15;
   if (!w) return;
@@ -347,6 +347,7 @@ async function make(at, { newPicture = false, play = player.playing } = {}) {
     }
     return;
   }
+  const arriving = boot?.gone;
   if (boot) {
     share = 1;
     await boot.done();
@@ -359,11 +360,17 @@ async function make(at, { newPicture = false, play = player.playing } = {}) {
   player.load(art, at);
   story.picture(shown.source, art);
   labels();
-  if (newPicture) {
+  // The line that worked the picture out goes on to draw it: from the foot of the window after
+  // the load-in, and from the foot of the sheet after that.
+  if (arriving) {
+    await arriving;
+    if (me !== job) return;
+  } else if (newPicture) {
     $('sheet').classList.remove('unroll');
     void $('sheet').offsetWidth;
     $('sheet').classList.add('unroll');
   }
+  if (newPicture) player.enter(arriving ? innerHeight - $('sheet').getBoundingClientRect().top : $('sheet').clientHeight);
   player.play(play);
 }
 
@@ -524,7 +531,7 @@ const start = (was) => {
   }
   tiles();
   labels();
-  make(was?.fields ? was.part : calm ? 1 : 0.1, { newPicture: true, play: !calm && (was?.playing ?? true) });
+  make(was?.fields ? was.part : calm ? 1 : 0, { newPicture: true, play: !calm && (was?.playing ?? true) });
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
 </script>

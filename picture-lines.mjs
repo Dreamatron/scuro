@@ -8,7 +8,9 @@
 //
 // Units are millimetres, y points down. Same picture and options, same drawing.
 
+import { blur, clamp } from './maps.mjs';
 import { RULER, place, edgePoint, random, simplify } from './ruler-lines.mjs';
+import { shadows } from './shadows.mjs';
 
 export const PICTURE = {
   seed: 7,
@@ -19,14 +21,15 @@ export const PICTURE = {
   contrast: 0.5, // 0 = tones as they are, 1 = strong local contrast
   follow: 1, // how willingly the ruler turns to follow the picture
   folds: 1, // dark folds where the picture is empty: 0 = none, 1 = normal
+  shape: 1, // how far shadows are drawn as shapes of their own: 0 = not at all, 1 = normal
 };
 
 const GRID = 4; // map cells per millimetre
 const STEP = 0.25; // sample spacing along the edge
 const SAMPLES = Math.round((RULER.half * 2) / STEP) + 1;
 const LEVELS = 16;
+const SPILL = 0.7; // mm a strip may reach past the edge of a shadow
 const BARE = 0.04; // paper lighter than this is never touched, so no line strays across it
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** Order in which the lines of a patch fill in as the tone gets darker: 0, 8, 4, 12, 2 ... */
 const RANK = Array.from({ length: LEVELS }, (_, n) => {
@@ -39,23 +42,6 @@ const RANK = Array.from({ length: LEVELS }, (_, n) => {
 export const longSide = (width, height, side) => side * Math.sqrt(Math.min(3, Math.max(width, height) / Math.min(width, height)));
 
 // ----------------------------------------------------------- reading the picture
-
-function blur(src, w, h, sigma) {
-  // Three box passes are close enough to a Gaussian.
-  const r = Math.max(1, Math.round(Math.sqrt((sigma * sigma * 12) / 3 + 1) / 2 - 0.5));
-  let a = Float32Array.from(src), b = new Float32Array(src.length);
-  const line = (from, to, start, stride, n) => {
-    let sum = 0;
-    const at = (i) => from[start + clamp(i, 0, n - 1) * stride];
-    for (let i = -r; i <= r; i++) sum += at(i);
-    for (let i = 0; i < n; i++) { to[start + i * stride] = sum / (2 * r + 1); sum += at(i + r + 1) - at(i - r); }
-  };
-  for (let pass = 0; pass < 3; pass++) {
-    for (let y = 0; y < h; y++) line(a, b, y * w, 1, w);
-    for (let x = 0; x < w; x++) line(b, a, x, w, h);
-  }
-  return a;
-}
 
 /** Mixes of red, green and blue that make a grey. */
 export const MIXES = { natural: [0.299, 0.587, 0.114], red: [1, 0, 0], green: [0, 1, 0], blue: [0, 0, 1] };
@@ -97,10 +83,14 @@ export function greyscale(rgba, width, height, mix = 'auto') {
   return luma;
 }
 
-/** Darkness wanted everywhere, and which way the forms run. `luma` is 0 (black) to 1 (white). */
-export function study({ width: iw, height: ih, luma }, { size, contrast }) {
+/**
+ * Darkness wanted everywhere, and which way the forms run. `luma` is 0 (black) to 1 (white).
+ * Tones are balanced to suit the picture. The `tone` that comes back can be given to the
+ * pictures that follow it, so a moving picture does not grow lighter and darker by itself.
+ */
+export function study({ width: iw, height: ih, luma }, { size, contrast, tone, shape = PICTURE.shape }) {
   const scale = size / Math.max(iw, ih), width = iw * scale, height = ih * scale;
-  const sorted = Float32Array.from(luma).sort(), lo = sorted[Math.floor(sorted.length * 0.01)], hi = sorted[Math.floor(sorted.length * 0.99)];
+  const sorted = tone ? null : Float32Array.from(luma).sort(), { lo, hi } = tone ?? { lo: sorted[Math.floor(sorted.length * 0.01)], hi: sorted[Math.floor(sorted.length * 0.99)] };
   // Stretch the tones to run from black to white. One with hardly any difference in it keeps its own.
   const full = clamp((hi - lo) / 0.25, 0, 1), black = lo * (1 - full), white = 1 - (1 - hi) * (1 - full);
   const flat = luma.map((v) => clamp(black + ((v - lo) / (hi - lo || 1)) * (white - black), 0, 1));
@@ -114,20 +104,26 @@ export function study({ width: iw, height: ih, luma }, { size, contrast }) {
   });
   // Bring every picture to about the same overall weight of ink.
   let bend = 1;
-  for (let k = 0, lo = 0.3, hi = 2.2; k < 14; k++) {
+  for (let k = 0, lo = 0.3, hi = 2.2; k < 14 && !tone; k++) {
     bend = (lo + hi) / 2;
     let sum = 0;
     for (let i = 0; i < light.length; i += 7) sum += light[i] ** bend;
     if (sum / Math.ceil(light.length / 7) > 0.585) lo = bend; else hi = bend;
   }
-  bend = 1 + (bend - 1) * 0.8;
+  bend = tone?.bend ?? 1 + (bend - 1) * 0.8;
   const dark = light.map((v, i) => clamp((1 - v ** bend) * 1.12 - 0.07, 0, 1) * clamp((1 - flat[i]) * 14, 0, 1)); // white stays paper
 
   const cols = Math.ceil(width * GRID), rows = Math.ceil(height * GRID);
   const small = new Float32Array(cols * rows), soft = blur(flat, iw, ih, Math.max(0.6, 0.35 / scale));
+  const shade = new Float32Array(cols * rows);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = clamp(Math.round((r + 0.5) / GRID / scale - 0.5), 0, ih - 1) * iw + clamp(Math.round((c + 0.5) / GRID / scale - 0.5), 0, iw - 1);
+    shade[r * cols + c] = dark[i] * 0.4 + (1 - flat[i]) * 0.6; // mostly the tones as they are: balancing them leaves a dark rim round light things
     small[r * cols + c] = soft[clamp(Math.round((r + 0.5) / GRID / scale - 0.5), 0, ih - 1) * iw + clamp(Math.round((c + 0.5) / GRID / scale - 0.5), 0, iw - 1)];
   }
+  // Shadows are read on a map half as fine.
+  const sc = cols >> 1, sr = rows >> 1, cast = shape > 0 ? shadows(half(shade, cols, sc, sr), sc, sr, { grid: GRID / 2, size, shade: tone?.shade }) : null;
+  const under = (i) => Math.min(sr - 1, Math.floor(i / cols) >> 1) * sc + Math.min(sc - 1, (i % cols) >> 1);
   // Structure tensor: strong nearby edges set the direction, and far ones reach into flat areas.
   const xx = new Float32Array(cols * rows), xy = xx.slice(), yy = xx.slice();
   for (let r = 1; r < rows - 1; r++) for (let c = 1; c < cols - 1; c++) {
@@ -141,25 +137,62 @@ export function study({ width: iw, height: ih, luma }, { size, contrast }) {
     const i = r * cols + c;
     ex[i] = bold[i + 1] - bold[i - 1]; ey[i] = bold[i + cols] - bold[i - cols]; power[i] = Math.hypot(ex[i], ey[i]);
   }
-  const strong = Math.max(0.05, Float32Array.from(power).sort()[Math.floor(power.length * 0.97)]);
+  const strong = tone?.strong ?? Math.max(0.05, Float32Array.from(power).sort()[Math.floor(power.length * 0.97)]);
   for (let i = 0; i < power.length; i++) { const k = Math.min(1.5, power[i] / strong) / (power[i] || 1); ex[i] *= k; ey[i] *= k; }
   const angle = new Float32Array(cols * rows), sure = new Float32Array(cols * rows), detail = near[0].map((v, i) => v + near[2][i]);
-  const busy = Float32Array.from(detail).sort()[Math.floor(detail.length * 0.9)] || 1;
+  const busy = tone?.busy ?? (Float32Array.from(detail).sort()[Math.floor(detail.length * 0.9)] || 1);
+  const depth = cast && new Float32Array(cols * rows), core = cast && new Float32Array(cols * rows);
   for (let i = 0; i < angle.length; i++) {
-    const a = near[0][i] + far[0][i] * 0.25, b = near[1][i] + far[1][i] * 0.25, d = near[2][i] + far[2][i] * 0.25;
+    let a = near[0][i] + far[0][i] * 0.25, b = near[1][i] + far[1][i] * 0.25, d = near[2][i] + far[2][i] * 0.25, edge = 0;
+    if (cast) {
+      // Just inside a shadow the lines run along its edge. In the light beside it they only lean that way.
+      const j = under(i), x = cast.gx[j], y = cast.gy[j];
+      // Deep in a shadow, where little else shows, they still go round with its shape.
+      edge = Math.min(1, shape) * (cast.depth[j] > -SPILL ? Math.max(cast.near[j], 0.22 * cast.firm[j]) : 0.3 * cast.near[j]);
+      const pull = edge * (0.9 * busy + detail[i]);
+      a += x * x * pull; b += x * y * pull; d += y * y * pull;
+      depth[i] = cast.firm[j] > 0.35 ? cast.depth[j] : 0; core[i] = cast.core[j] * Math.min(1, shape);
+    }
     angle[i] = 0.5 * Math.atan2(2 * b, a - d) + Math.PI / 2; // along the edge, not across it
     const one = Math.hypot(a - d, 2 * b) / (a + d + 1e-6);
-    sure[i] = one * clamp((detail[i] / busy) * 1.6, 0.06, 1);
+    sure[i] = one * Math.max(clamp((detail[i] / busy) * 1.6, 0.06, 1), edge * 0.8);
   }
-  return { width, height, scale, iw, ih, dark, cols, rows, angle, sure, ex, ey, detail: detail.map((v) => clamp(v / busy, 0, 1)) };
+  if (cast) for (let y = 0; y < ih; y++) for (let x = 0; x < iw; x++) {
+    // The core is the darkest band. Past it the shadow lifts a little, as far as light can
+    // bounce in, and the light stays light.
+    const i = y * iw + x, j = Math.min(sr - 1, Math.floor(((y + 0.5) * scale * GRID) / 2)) * sc + Math.min(sc - 1, Math.floor(((x + 0.5) * scale * GRID) / 2)), into = cast.depth[j];
+    if (dark[i] < BARE) continue;
+    const d = dark[i], lift = into > 0 ? (0.11 + 0.3 * d * (1 - d)) * (1 - cast.core[j]) * clamp(into / cast.band, 0, 1) * clamp(2 - into / cast.band / 4, 0, 1) : 0.06 * cast.near[j];
+    dark[i] = clamp(d + shape * ((1 - d) * 0.68 * cast.core[j] - lift), 0, 1);
+  }
+  return { width, height, scale, iw, ih, tone: { lo, hi, bend, strong, busy, ...(cast && { shade: cast.shade }) }, depth, core, band: cast?.band, dark, cols, rows, angle, sure, ex, ey, detail: detail.map((v) => clamp(v / busy, 0, 1)) };
+}
+
+/** A map half as fine as `from`, which has `wide` cells to a row. */
+function half(from, wide, cols, rows) {
+  const out = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = r * 2 * wide + c * 2; out[r * cols + c] = (from[i] + from[i + 1] + from[i + wide] + from[i + wide + 1]) / 4; }
+  return out;
 }
 
 // ------------------------------------------------------------------ drawing it
 
 /** `progress` hears how much of the sheet is done, from 0 to 1. */
-export function drawPicture(picture, options = {}, progress = () => {}) {
+export const drawPicture = (picture, options, progress) => sheet(picture, options).draw(progress);
+
+/**
+ * A blank sheet for one picture. `draw(progress, starts)` fills it, beginning with patches at
+ * the given `starts`: { key, x, y, turn, s, size }. A start with the same key makes the same
+ * choices every time, which is what lets lines travel with something that moves. `turn` is the
+ * line's direction at that point, `s` the part of the edge to use, and `size` (0 to 1) how far
+ * the patch may spread. `stretch(x, y, turn, s)` is the length of line the bare sheet would
+ * allow there.
+ */
+export function sheet(picture, options = {}) {
   const o = { ...PICTURE, ...options }, rand = random(o.seed), map = study(picture, o);
-  const { width: W, height: H, cols, rows, angle, sure, ex, ey } = map;
+  let steer = rand; // decides where the ruler goes; `rand` alone decides how the pen shakes
+  const { width: W, height: H, cols, rows, angle, sure, ex, ey, depth, core } = map;
+  let ground = 0; // 1 while a patch belongs to a shadow, -1 while it belongs to the light
   const owner = new Int32Array(cols * rows), strokes = [], sections = [];
   const page = (x, y) => x > o.margin && y > o.margin && x < W - o.margin && y < H - o.margin;
   const cell = (x, y) => Math.floor(y * GRID) * cols + Math.floor(x * GRID);
@@ -181,6 +214,7 @@ export function drawPicture(picture, options = {}, progress = () => {}) {
         if (!page(x, y)) break;
         const c = cell(x, y);
         if (owner[c] && owner[c] !== id) break;
+        if (ground && ground * depth[c] < -SPILL) break; // a strip keeps to the shadow it is in, or to the light
         const h = heading(pose, s), miss = Math.abs(off(c, h));
         bad += Math.max(0, Math.abs(ex[c] * Math.cos(h) + ey[c] * Math.sin(h)) - 0.45) * 0.45;
         bad = Math.max(0, bad + (miss > 0.5 ? (miss - 0.5) * sure[c] : -0.25) * STEP);
@@ -227,7 +261,7 @@ export function drawPicture(picture, options = {}, progress = () => {}) {
 
   /** Move the ruler forward from `pose` until the patch closes or `travel` is used up. */
   function sweep(pose, mid, ends, way, travel, id, limit) {
-    let moved = 0, n = 0, spin = 0, fold = 0, wait = rand.range(2, 6), side = rand.sign();
+    let moved = 0, n = 0, spin = 0, fold = 0, wait = steer.range(2, 6), side = steer.sign();
     while (moved < travel) {
       // Turn toward the forms under the edge, never so far that lines would cross.
       let sum = 0, weight = 0, empty = 0, seen = 0;
@@ -240,7 +274,7 @@ export function drawPicture(picture, options = {}, progress = () => {}) {
       const half = Math.max(4, ((ends[1] - ends[0]) * STEP) / 2), most = (o.step / half) * 0.42;
       // Where there is little to follow, close one end now and then to make a fold.
       if (fold > 0) fold -= o.step;
-      else if ((wait -= o.step) < 0) { fold = rand.range(2.5, 6); wait = rand.range(1.5, 7); side = -side; }
+      else if ((wait -= o.step) < 0) { fold = steer.range(2.5, 6); wait = steer.range(1.5, 7); side = -side; }
       const pinch = fold > 0 ? side * o.folds * clamp((empty / (seen || 1) - 0.4) * 2, 0, 1) * (o.step / half) * 0.47 : 0;
       spin += (clamp(clamp((sum / (weight || 1)) * 0.05 * o.follow, -most, most) + pinch, -most * 1.13, most * 1.13) - spin) * 0.12;
       const s = -RULER.half + mid * STEP, at = edgePoint(pose, s), h = heading(pose, s), forward = o.step - Math.abs(spin) * half;
@@ -258,56 +292,108 @@ export function drawPicture(picture, options = {}, progress = () => {}) {
     return moved;
   }
 
-  const across = cols >> 1, down = rows >> 1, room = new Float32Array(across * down), box = { c0: 0, c1: cols, r0: 0, r1: rows };
-  room.fill(1e6);
-  let id = 1, reachable = Infinity, whole = 0;
-  for (let tries = 0; tries < 900; tries++) {
-    distances(owner, cols, room, across, down, (o.margin * GRID) / 2, box, reachable);
-    // Start where there is room, and where the picture has something to say.
-    let best = -1, most = 0, left = 0;
-    reachable = 0;
-    for (let r = 1; r < down; r++) for (let c = 1; c < across; c++) {
-      const free = room[r * across + c], d = (free * 2) / GRID;
-      if (free > reachable) reachable = free;
-      if (d < 0.6) continue;
-      left++;
-      const i = r * 2 * cols + c * 2, v = Math.min(d, 16) * (0.25 + map.detail[i] * 1.5 + sure[i]);
-      if (v > most) { most = v; best = i; }
-    }
-    whole ||= left;
-    progress(1 - left / (whole || 1));
-    if (best < 0) break;
-    const x = ((best % cols) + 0.5) / GRID, y = (Math.floor(best / cols) + 0.5) / GRID, wide = (room[(Math.floor(best / cols) >> 1) * across + ((best % cols) >> 1)] * 2) / GRID;
-    const quiet = 1 - clamp(sure[best] * 3, 0, 1), limit = rand.range(90, 150) + quiet * 40;
-    let pick = null;
-    for (let k = 0; k < 40; k++) {
-      const s = rand.range(-125, 125), pose = place(x, y, upright(angle[best]), s), mid = Math.round((s + RULER.half) / STEP);
-      // Judge by the lines beside it as well: one that slips out through a gap in an outline is no start.
-      const ends = reach(pose, mid, id, limit), h = heading(pose, s);
-      for (const d of [-2, -1, 1, 2]) {
-        const by = reach({ ...pose, x: pose.x - Math.sin(h) * d * o.step, y: pose.y + Math.cos(h) * d * o.step }, mid, id, limit);
-        if (by[1] - by[0] < 8) continue;
-        ends[0] = Math.max(ends[0], by[0]); ends[1] = Math.min(ends[1], by[1]);
-      }
-      const long = ends[1] - ends[0];
-      if (!pick || long > pick.long) pick = { pose, mid, ends, long };
-    }
-    sections.push({ name: 'patch', from: strokes.length });
-    const travel = clamp(wide * 2.5, 6, rand.range(24, 60) + quiet * 40);
+  /** When a spot is drawn: the core shadow first, then the rest of the shadows, then the light. */
+  const stage = (i) => (!depth || depth[i] < 0 ? 2 : core[i] > 0.35 ? 0 : 1);
+  const keep = (i) => { ground = depth ? Math.sign(depth[i]) : 0; };
+  const box = { c0: 0, c1: cols, r0: 0, r1: rows };
+  let id = 1;
+
+  /** Fill one patch: a first line, then the lines on both sides of it. */
+  function patch(pose, mid, ends, travel, limit, from) {
+    sections.push({ name: 'patch', from: strokes.length, stage: stage(from) });
     box.c0 = cols; box.r0 = rows; box.c1 = box.r1 = 0;
-    trace(pick.pose, null, pick.ends, 0, id);
-    sweep(pick.pose, pick.mid, pick.ends, 1, travel, id, limit);
-    sweep(pick.pose, pick.mid, pick.ends, -1, travel, id, limit);
-    owner[best] = id;
+    trace(pose, null, ends, 0, id);
+    sweep(pose, mid, ends, 1, travel, id, limit);
+    sweep(pose, mid, ends, -1, travel, id, limit);
+    owner[from] = id;
     fillPinholes(owner, cols, rows, id, box);
     // The spot it started from may lie outside the lines themselves.
-    box.c0 = Math.min(box.c0, best % cols); box.c1 = Math.max(box.c1, best % cols);
-    box.r0 = Math.min(box.r0, Math.floor(best / cols)); box.r1 = Math.max(box.r1, Math.floor(best / cols));
+    box.c0 = Math.min(box.c0, from % cols); box.c1 = Math.max(box.c1, from % cols);
+    box.r0 = Math.min(box.r0, Math.floor(from / cols)); box.r1 = Math.max(box.r1, Math.floor(from / cols));
     sections[sections.length - 1].to = strokes.length;
     if (sections[sections.length - 1].from === strokes.length) sections.pop();
     id++;
   }
-  return { options: { ...o, width: W, height: H }, mirrored: false, ...arrange(strokes, sections, (x, y) => map.detail[clamp(Math.floor(y * GRID), 0, rows - 1) * cols + clamp(Math.floor(x * GRID), 0, cols - 1)]) };
+
+  const stretch = (x, y, turn, s) => {
+    if (page(x, y)) keep(cell(x, y));
+    const mid = Math.round((s + RULER.half) / STEP), [a, b] = page(x, y) ? reach(place(x, y, turn, s), mid, id, 120) : [0, 0];
+    return (b - a) * STEP;
+  };
+
+  /** The patches that were asked for, each where it still finds bare paper. */
+  function begin(starts) {
+    // Shadows come forward in the order, a core shadow most of all.
+    const early = ({ x, y }, i) => (depth && page(x, y) ? i - starts.length * (0.45 * clamp(depth[cell(x, y)] / 2 + 0.5, 0, 1) + 0.55 * core[cell(x, y)]) : i);
+    const order = starts.map((start, i) => [early(start, i), start]).sort((a, b) => a[0] - b[0]);
+    for (const [, { key, x, y, turn, s, size = 1 }] of order) {
+      if (!page(x, y) || owner[cell(x, y)]) continue;
+      keep(cell(x, y));
+      steer = random(key);
+      const pose = place(x, y, turn, s), mid = Math.round((s + RULER.half) / STEP), limit = steer.range(60, 120) * size, travel = steer.range(9, 22) * size;
+      const ends = reach(pose, mid, id, limit);
+      if ((ends[1] - ends[0]) * STEP >= 3.5) patch(pose, mid, ends, travel, limit, cell(x, y));
+    }
+    steer = rand;
+    box.c0 = box.r0 = 0; box.c1 = cols; box.r1 = rows;
+  }
+
+  function draw(progress = () => {}, starts = null) {
+    if (starts) begin(starts);
+    const across = cols >> 1, down = rows >> 1, room = new Float32Array(across * down);
+    room.fill(1e6);
+    // The best start in each row. A patch only changes the rows near it, so the others need no second look.
+    const rowsOf = { most: new Float32Array(down), at: new Int32Array(down).fill(-1), left: new Int32Array(down), free: new Float32Array(down) }, pull = new Float32Array(across * down);
+    for (let r = 1; r < down; r++) for (let c = 1; c < across; c++) pull[r * across + c] = 0.25 + map.detail[r * 2 * cols + c * 2] * 1.5 + sure[r * 2 * cols + c * 2];
+    let reachable = Infinity, whole = 0;
+    for (let tries = 0; tries < 900; tries++) {
+      const [r0, r1] = distances(owner, cols, room, across, down, (o.margin * GRID) / 2, box, reachable);
+      // Start where there is room, and where the picture has something to say.
+      let best = -1, most = 0, left = 0;
+      reachable = 0;
+      for (let r = Math.max(1, r0); r < r1; r++) {
+        let top = 0, spot = -1, open = 0, far = 0;
+        for (let c = 1, k = r * across + 1; c < across; c++, k++) {
+          const free = room[k], d = (free * 2) / GRID;
+          if (free > far) far = free;
+          if (d < 0.6 || (starts && darkness((c * 2 + 0.5) / GRID, (r * 2 + 0.5) / GRID) < BARE)) continue;
+          open++;
+          const i = r * 2 * cols + c * 2, when = stage(i);
+          // Slivers can wait. Otherwise the core shadow goes down first, then the shadows, then the light.
+          const v = Math.min(d, 16) * pull[k] * (when < 2 && d > 2 ? (when ? 30 : 900 * core[i]) : 1);
+          if (v > top) { top = v; spot = i; }
+        }
+        rowsOf.most[r] = top; rowsOf.at[r] = spot; rowsOf.left[r] = open; rowsOf.free[r] = far;
+      }
+      for (let r = 1; r < down; r++) {
+        if (rowsOf.most[r] > most) { most = rowsOf.most[r]; best = rowsOf.at[r]; }
+        left += rowsOf.left[r]; reachable = Math.max(reachable, rowsOf.free[r]);
+      }
+      whole ||= left;
+      progress(1 - left / (whole || 1));
+      if (best < 0) break;
+      const x = ((best % cols) + 0.5) / GRID, y = (Math.floor(best / cols) + 0.5) / GRID, wide = (room[(Math.floor(best / cols) >> 1) * across + ((best % cols) >> 1)] * 2) / GRID;
+      const quiet = 1 - clamp(sure[best] * 3, 0, 1), limit = (rand.range(90, 150) + quiet * 40) * (stage(best) < 2 ? 0.6 : 1); // shorter in the shadows, where a long strip would cut across
+      let pick = null;
+      keep(best);
+      for (let k = 0; k < 40; k++) {
+        const s = rand.range(-125, 125), pose = place(x, y, upright(angle[best]), s), mid = Math.round((s + RULER.half) / STEP);
+        // Judge by the lines beside it as well: one that slips out through a gap in an outline is no start.
+        const ends = reach(pose, mid, id, limit), h = heading(pose, s);
+        for (const d of [-2, -1, 1, 2]) {
+          const by = reach({ ...pose, x: pose.x - Math.sin(h) * d * o.step, y: pose.y + Math.cos(h) * d * o.step }, mid, id, limit);
+          if (by[1] - by[0] < 8) continue;
+          ends[0] = Math.max(ends[0], by[0]); ends[1] = Math.min(ends[1], by[1]);
+        }
+        const long = ends[1] - ends[0];
+        if (!pick || long > pick.long) pick = { pose, mid, ends, long };
+      }
+      patch(pick.pose, pick.mid, pick.ends, clamp(wide * 2.5, 6, rand.range(24, 60) + quiet * 40), limit, best);
+    }
+    return { options: { ...o, width: W, height: H }, mirrored: false, ...arrange(strokes, sections, W, H, (x, y) => map.detail[clamp(Math.floor(y * GRID), 0, rows - 1) * cols + clamp(Math.floor(x * GRID), 0, cols - 1)]) };
+  }
+
+  return { map, stretch, draw };
 }
 
 /** The same direction, written so the ruler never has to be turned upside down. */
@@ -315,10 +401,10 @@ const upright = (a) => a - Math.PI * Math.round(a / Math.PI);
 
 /**
  * Put the patches in the order a hand would take them: straight through each one,
- * then on to a near one that needs little turning. The parts of the picture with the
- * most going on come first, and empty background is left for the end.
+ * then on to a near one that needs little turning. Shadows come before light, the parts of
+ * the picture with the most going on come early, and empty background is left for the end.
  */
-function arrange(strokes, sections, detail) {
+function arrange(strokes, sections, width, height, detail) {
   const mid = (s) => [...edgePoint(s.pose, (s.s0 + s.s1) / 2), s.pose.turn];
   const left = sections.map((s, i) => {
     const list = strokes.slice(s.from, s.to).sort((a, b) => a.order - b.order || a.s0 - b.s0);
@@ -330,9 +416,10 @@ function arrange(strokes, sections, detail) {
   let at = null;
   while (left.length) {
     let pick = 0, turned = false, cost = Infinity;
-    if (!at) left.forEach((p, k) => { const c = p.plain - Math.min(1, p.list.length / 40) * 0.5; if (c < cost) { cost = c; pick = k; } });
+    // The first is a good dark one, near the middle of the picture.
+    if (!at) left.forEach((p, k) => { const [x, y] = p.ends[0], c = p.plain - Math.min(1, p.list.length / 40) * 0.5 + sections[p.i].stage + 1.6 * Math.hypot(x / width - 0.5, y / height - 0.46); if (c < cost) { cost = c; pick = k; } });
     else for (let k = 0; k < left.length; k++) for (const e of [0, 1]) {
-      const [x, y, turn] = left[k].ends[e], c = Math.hypot(x - at[0], y - at[1]) + Math.abs(turn - at[2]) * 40 + left[k].plain * 260;
+      const [x, y, turn] = left[k].ends[e], c = Math.hypot(x - at[0], y - at[1]) + Math.abs(turn - at[2]) * 40 + left[k].plain * 260 + sections[left[k].i].stage * 400;
       if (c < cost) { cost = c; pick = k; turned = e === 1; }
     }
     const [patch] = left.splice(pick, 1), from = out.strokes.length;
@@ -374,6 +461,7 @@ function fillPinholes(owner, cols, rows, id, { c0, c1, r0, r1 }) {
 /**
  * Room around every spot, on a map half as fine as the owner map. A new patch can only
  * take room away, and only within `reachable` of itself, so just that part is redone.
+ * Gives back the rows it went over: from the first up to, but not including, the last.
  */
 function distances(owner, wide, out, cols, rows, margin, box, reachable) {
   const more = Math.min(cols + rows, Math.ceil(reachable) + 3);
@@ -390,4 +478,5 @@ function distances(owner, wide, out, cols, rows, margin, box, reachable) {
     const i = r * cols + c;
     if (out[i]) out[i] = Math.min(out[i], out[i + 1] + 1, out[i + cols] + 1, out[i + cols + 1] + 1.414, out[i + cols - 1] + 1.414);
   }
+  return [r0, r1];
 }

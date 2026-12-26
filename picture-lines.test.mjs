@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RULER, edgePoint, toSVG } from './ruler-lines.mjs';
-import { MIXES, drawPicture, greyscale, longSide, mixFor } from './picture-lines.mjs';
+import { MIXES, drawPicture, greyscale, longSide, mixFor, sheet } from './picture-lines.mjs';
 
 // A dark ball on a pale ground that gets darker toward the bottom.
 function ball(width, height) {
@@ -13,7 +13,10 @@ function ball(width, height) {
   return { width, height, luma };
 }
 const wide = ball(300, 200), tall = ball(160, 240), size = 120;
-const drawings = [drawPicture(wide, { size, seed: 1 }), drawPicture(wide, { size, seed: 7 }), drawPicture(tall, { size, seed: 3 })];
+// Starting points spread over the sheet, as something that moves would bring them along.
+const starts = (dx = 0) => Array.from({ length: 60 }, (_, i) => ({ key: i + 1, x: 6 + ((i * 37) % 108) + dx, y: 5 + ((i * 23) % 70), turn: ((i % 7) - 3) * 0.4, s: ((i * 53) % 200) - 100 }));
+const pinned = sheet(wide, { size, seed: 7 }).draw(undefined, starts());
+const drawings = [drawPicture(wide, { size, seed: 1 }), drawPicture(wide, { size, seed: 7 }), drawPicture(tall, { size, seed: 3 }), pinned];
 
 test('the same picture and seed give the same drawing, another seed does not', () => {
   assert.equal(toSVG(drawPicture(wide, { size, seed: 7 })), toSVG(drawings[1]));
@@ -83,6 +86,18 @@ test('the darkness comes from how close the lines are, not from thicker lines', 
     }
     assert.ok(Math.abs(tally[0][0] / tally[0][1] / (tally[1][0] / tally[1][1]) - 1) < 0.02);
   }
+});
+
+test('patches begin where they are told to, with the part of the edge they are given', () => {
+  const from = { key: 1, x: 60, y: 40, turn: 0.3, s: 20 }, { strokes } = sheet(wide, { size }).draw(undefined, [from]);
+  const line = strokes.find((s) => Math.abs(s.pose.turn + Math.atan(RULER.df(from.s)) - from.turn) < 1e-9 && Math.hypot(edgePoint(s.pose, from.s)[0] - from.x, edgePoint(s.pose, from.s)[1] - from.y) < 1e-6);
+  assert.ok(line, 'no line runs through the starting point');
+});
+
+test('tones held from one picture are used for the next', () => {
+  const { tone } = sheet(wide, { size }).map, dim = { ...wide, luma: wide.luma.map((v) => v * 0.6) }, ink = (m) => m.dark.reduce((a, b) => a + b);
+  assert.deepEqual(sheet(dim, { size, tone }).map.tone, tone);
+  assert.ok(ink(sheet(dim, { size, tone }).map) > ink(sheet(dim, { size }).map) * 1.2, 'a darker picture was balanced back to grey');
 });
 
 test('plain and extreme pictures still work', () => {
@@ -162,6 +177,67 @@ test('detailed parts are drawn before plain ones', () => {
   const plain = d.strokes.flatMap((s, i) => (s.points[0][0] < half ? [i / d.strokes.length] : []));
   assert.ok(plain.length > 50);
   assert.ok(plain.reduce((a, b) => a + b, 0) / plain.length > 0.85);
+});
+
+// A white ball lit from the upper left: its far side turns slowly out of the light.
+const lit = (() => {
+  const width = 240, height = 240, luma = new Float32Array(width * height).fill(1), r = 96;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const u = (x - 120) / r, v = (y - 120) / r, z = 1 - u * u - v * v;
+    if (z > 0) luma[y * width + x] = 0.12 + 0.8 * Math.max(0, (-u * 0.6 - v * 0.5 + Math.sqrt(z) * 0.45) / 0.9);
+  }
+  const s = sheet({ width, height, luma }, { size: 160, seed: 4 });
+  return { map: s.map, art: s.draw() };
+})();
+const cellOf = ({ cols }, x, y) => Math.floor(y * 4) * cols + Math.floor(x * 4);
+
+test('a strip stays in the shadow it starts in, or in the light', () => {
+  const { map, art } = lit;
+  let across = 0;
+  for (const s of art.strokes) {
+    let least = Infinity, most = -Infinity;
+    for (let k = s.s0; k <= s.s1; k += 0.5) { const [x, y] = edgePoint(s.pose, k), d = map.depth[cellOf(map, x, y)]; least = Math.min(least, d); most = Math.max(most, d); }
+    if (least < -1.2 && most > 1.2) across++;
+  }
+  assert.ok(across / art.strokes.length < 0.005, `${across} of ${art.strokes.length} lines run from the light into the shadow`);
+});
+
+test('the core shadow is drawn first, then the rest of the shadow, then the light', () => {
+  const { map, art } = lit, when = { core: [], shadow: [], light: [] };
+  for (const [i, s] of art.strokes.entries()) {
+    const c = cellOf(map, ...edgePoint(s.pose, (s.s0 + s.s1) / 2));
+    when[map.depth[c] < 0 ? 'light' : map.core[c] > 0.5 ? 'core' : 'shadow'].push(i / art.strokes.length);
+  }
+  const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  assert.ok(when.core.length > 20 && when.light.length > 100);
+  assert.ok(mean(when.core) < mean(when.shadow) && mean(when.shadow) < mean(when.light), JSON.stringify(Object.fromEntries(Object.entries(when).map(([k, v]) => [k, mean(v)]))));
+});
+
+test('the core is the darkest band, and it runs along the edge of the shadow', () => {
+  const { map, art } = lit, tone = { core: [0, 0], past: [0, 0], light: [0, 0] };
+  for (let y = 0; y < map.ih; y++) for (let x = 0; x < map.iw; x++) {
+    if (Math.hypot(x - 120, y - 120) > 84) continue; // away from the outline
+    const c = cellOf(map, (x + 0.5) * map.scale, (y + 0.5) * map.scale), t = tone[map.core[c] > 0.7 ? 'core' : map.depth[c] > map.band * 2 ? 'past' : map.depth[c] < -4 ? 'light' : ''];
+    if (t) { t[0] += map.dark[y * map.iw + x]; t[1]++; }
+  }
+  const mean = ([sum, n]) => sum / n;
+  assert.ok(tone.core[1] > 200 && tone.past[1] > 200);
+  assert.ok(mean(tone.core) > mean(tone.past) + 0.03 && mean(tone.past) > mean(tone.light) + 0.2, JSON.stringify(tone));
+  // Along the edge of the shadow means square to the way into it, which here is the way the light travels.
+  let along = 0, all = 0;
+  for (const s of art.strokes) {
+    const k = (s.s0 + s.s1) / 2, [x, y] = edgePoint(s.pose, k), c = cellOf(map, x, y);
+    if (map.core[c] < 0.7 || Math.hypot(x / map.scale - 120, y / map.scale - 120) > 60) continue;
+    const h = s.pose.turn + Math.atan(RULER.df(k)), long = s.s1 - s.s0;
+    all += long; if (Math.abs(Math.cos(h) * 0.77 + Math.sin(h) * 0.64) < 0.5) along += long;
+  }
+  assert.ok(along / all > 0.8, `${Math.round((along / all) * 100)}% of the core runs along it`);
+});
+
+test('shadows can be left out', () => {
+  const { map } = sheet(wide, { size, shape: 0 });
+  assert.equal(map.depth, null);
+  assert.ok(drawPicture(wide, { size, shape: 0 }).strokes.length > 100);
 });
 
 test('a page of any shape gets about the same amount of paper', () => {

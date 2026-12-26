@@ -1,5 +1,5 @@
-// How a ruler makes a picture, told without words: one line, its neighbours, a fold, a ball,
-// and then the picture itself, with the ruler's edge half way across turning it into lines.
+// How one line makes a picture, told without words: one line, its neighbours, a fold, a ball,
+// and then the picture itself, with the line half way across turning it into a drawing.
 
 import { RULER, edgePoint, place } from './ruler-lines.mjs';
 import { ON_BLACK, Stage, finished } from './stage.mjs';
@@ -8,7 +8,7 @@ const W = 60, H = 45, LOOK = { ...ON_BLACK, paper: '#0d0d0d' }, REST = 0.5, CLOS
 const clamp = (v) => Math.min(1, Math.max(0, v)), ease = (t) => t * t * (3 - 2 * t);
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
-/** Lines along a run of ruler placements, inside the scene and wherever the pen is down. */
+/** Lines along a run of placements of the edge, inside the scene and wherever the pen is down. */
 function lines(poses, { pen = () => true, width = 0.36 } = {}) {
   const strokes = [], inside = ([x, y]) => x > 3 && x < W - 3 && y > 3 && y < H - 3;
   poses.forEach((pose, n) => {
@@ -104,7 +104,7 @@ export class Story {
     const { part, stage, item } = scene;
     item.classList.toggle('told', part > 0);
     if (!stage) return this.paintPicture(part);
-    stage.held = null;
+    stage.still();
     if (part) return void stage.paint(part < 1 ? part * stage.total : stage.total - (scene.bare ? 0 : 0.001));
     stage.ctx.setTransform(1, 0, 0, 1, 0, 0);
     stage.ctx.fillStyle = LOOK.paper;

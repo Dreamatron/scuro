@@ -7,7 +7,7 @@ const ratio = () => Math.min(3, Math.max(1, devicePixelRatio));
 export class Player {
   /**
    * `page` is the sheet. With `overlay`, a canvas lying over the sheet and the desk around
-   * it, the ruler and pen are drawn there, so they can reach past the sheet.
+   * it, the light and the pen are drawn there, so they can reach past the sheet.
    * `desk` is how they look there. While the overlay is hidden they stay on the sheet.
    * `shape` is the element told the sheet's proportions, as --shape.
    */
@@ -30,6 +30,8 @@ export class Player {
 
   get art() { return this.stage.art; }
   get total() { return this.stage.total ?? 0; }
+  /** The light is out until the drawing is begun. */
+  get lit() { return this.tools && this.now > 0; }
   get part() { return this.art ? this.now / this.total : 0; }
   get done() { return Boolean(this.art) && this.now >= this.total; }
   /** A picture has thousands of lines, so it plays faster to take about as long. */
@@ -53,7 +55,10 @@ export class Player {
     for (const c of [this.page, this.overlay]) if (c) c.width = c.width; // setting the size wipes a canvas
   }
 
-  seek(t) { this.now = Math.min(this.total, Math.max(0, t)); this.stage.held = null; this.ask(); }
+  /** Have the light come in from the middle of the sheet's width, `down` pixels below its top. */
+  enter(down) { const { width } = this.art.options; this.stage.from(width / 2, (down * width) / (this.page.clientWidth || 1)); }
+
+  seek(t) { this.now = Math.min(this.total, Math.max(0, t)); this.stage.still(); this.ask(); }
 
   play(on = true) {
     if (on && this.done) this.now = 0;
@@ -70,8 +75,8 @@ export class Player {
     const dt = Math.min(0.1, Math.max(0, (stamp - this.before) / 1000));
     this.before = stamp;
     if (this.art) {
-      // The first few lines go slowly enough to see what the ruler does.
-      this.now = Math.min(this.total, this.now + dt * this.rate * Math.min(1, 0.08 + this.now / (22 * this.quick)));
+      // The first few lines go slowly enough to see what the light does.
+      this.now = Math.min(this.total, this.now + dt * this.rate * Math.min(1, 0.1 + this.now / (10 * this.quick)));
       if (this.done) this.playing = false;
       this.paint(dt);
     }
@@ -81,10 +86,10 @@ export class Player {
   paint(dt = 0) {
     this.queued = false;
     if (!this.art) return;
-    // Slow playback shows the ruler exactly where it is. Fast playback lets it glide.
+    // Slow playback shows the light exactly where it is. Fast playback lets it glide.
     const fast = this.playing && dt ? Math.min(1, (this.rate * dt) / 3) : 0;
     const past = Boolean(this.overlay?.clientWidth);
-    const line = this.stage.paint(this.now, { tools: this.tools && !past, glide: 1 - fast * Math.exp(-dt / 0.07) });
+    const line = this.stage.paint(this.now, { tools: this.lit && !past, glide: 1 - fast * Math.exp(-dt / 0.07), dt: this.playing ? dt : 0 });
     if (past) this.paintOver();
     this.onPaint(line);
   }
@@ -95,8 +100,8 @@ export class Player {
     if (over.width !== w || over.height !== h) { over.width = w; over.height = h; }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, w, h);
-    if (!this.tools) return;
-    // Dark on the paper, light on the desk round it.
+    if (!this.lit) return;
+    // Blue on the paper, white on the desk round it.
     const paper = [(sheet.left - box.left) * d, (sheet.top - box.top) * d, sheet.width * d, sheet.height * d].map(Math.round);
     for (const look of [this.desk, this.stage.look]) {
       c.save();

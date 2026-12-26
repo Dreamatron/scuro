@@ -1,12 +1,12 @@
-// Plays a drawing back: finished ink, the line being drawn, the ruler and the pen.
-// Used by the page and by film.mjs.
+// Plays a drawing back: finished ink, the line being drawn, and the line of light that guides it.
+// Used by the page and by films made with it.
 
-import { edgePoint, rulerOutline } from './ruler-lines.mjs';
+import { ON_BLACK, ON_PAPER, paintLight, paintPoint } from './light.mjs';
+import { edgePoint } from './ruler-lines.mjs';
 
-export const PAPER = '#fbfbf8', INK = '#121211';
-/** What it is shown in. `veil` is the clear ruler laid over it. */
-export const ON_PAPER = { ink: INK, paper: PAPER, veil: '#d6d8dac7' }, ON_BLACK = { ink: '#ececec', paper: '#050505', veil: '#ffffff1c' };
-const OUTLINE = rulerOutline();
+export { ON_BLACK, ON_PAPER };
+export const PAPER = ON_PAPER.paper, INK = ON_PAPER.ink;
+const LINGER = 0.2, ARRIVE = 0.7; // seconds a place it has left still shows, and that it takes to come in
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
 
@@ -18,7 +18,9 @@ export class Stage {
     this.inked = document.createElement('canvas');
     this.ink = this.inked.getContext('2d');
     this.laid = 0;
-    this.held = null; // where the ruler and pen are shown
+    this.held = null; // where the light and the pen are shown
+    this.trail = []; // where the light has just been
+    this.coming = null;
   }
 
   /** Take a drawing and work out when each line starts and ends, in beats. */
@@ -32,9 +34,15 @@ export class Stage {
       return { start, pen: start + move, end: t };
     });
     this.total = t;
-    this.held = null;
+    this.still();
     this.size(this.canvas.width);
   }
+
+  /** Forget where the light has been. */
+  still() { this.held = null; this.trail = []; }
+
+  /** Let the light come in from another place on the sheet, in mm, the next time it moves. */
+  from(x, y, turn = 0) { this.coming = { pose: { x, y, turn }, tip: [x, y], s: 0, age: 0 }; }
 
   size(width) {
     const { width: w, height: h } = this.art.options, { canvas, inked, ink } = this;
@@ -64,22 +72,24 @@ export class Stage {
   }
 
   /**
-   * Paint the drawing at beat `now`. `glide` is 0..1: how far the ruler and pen
+   * Paint the drawing at beat `now`. `glide` is 0..1: how far the light and the pen
    * move toward their true place this frame. 1 puts them exactly there; less
-   * keeps them from jumping when many lines pass in one frame.
+   * keeps them from jumping when many lines pass in one frame. `dt` is the seconds
+   * since the last frame, or 0 for a still.
    */
-  paint(now, { tools = true, glide = 1 } = {}) {
+  paint(now, { tools = true, glide = 1, dt = 0 } = {}) {
     const { ctx, canvas, art, times } = this, i = this.at(now), k = canvas.width / art.options.width;
     this.layInk(i);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = this.look.paper;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(this.inked, 0, 0);
-    if (i >= times.length) { this.held = null; return i; }
+    if (i >= times.length) { this.still(); return i; }
     ctx.setTransform(k, 0, 0, k, 0, 0);
     const s = art.strokes[i], last = art.strokes[i - 1], t = times[i];
-    let tip = s.points[0], pose = null;
+    let tip = s.points[0], pose = null, at = s.s0 ?? 0;
     if (now > t.pen) {
+      at += ((s.s1 ?? 0) - at) * ((now - t.pen) / (t.end - t.pen));
       ctx.strokeStyle = this.look.ink; ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = s.width;
       tip = path(ctx, s.points, (now - t.pen) / (t.end - t.pen));
       ctx.stroke();
@@ -91,20 +101,33 @@ export class Stage {
     if (this.held && glide < 1) {
       if (pose && this.held.pose) pose = between(this.held.pose, { ...s, pose }, glide);
       tip = [lerp(this.held.tip[0], tip[0], glide), lerp(this.held.tip[1], tip[1], glide)];
+      at = lerp(this.held.at, at, glide);
     }
-    this.held = { pose, tip };
+    if (this.coming && pose && dt) {
+      if (!this.coming.age) this.still(); // it was nowhere on the sheet before
+      const from = this.coming, u = 1 - (1 - Math.min(1, (from.age += dt) / ARRIVE)) ** 3;
+      pose = between(from.pose, { ...s, pose }, u);
+      tip = [lerp(from.tip[0], tip[0], u), lerp(from.tip[1], tip[1], u)];
+      if (from.age >= ARRIVE) this.coming = null;
+    }
+    for (const past of this.trail) past.age += dt;
+    this.trail = dt ? this.trail.filter((past) => past.age < LINGER) : [];
+    if (dt && this.held?.pose) this.trail.push({ pose: this.held.pose, at: this.held.at, age: dt });
+    this.held = { pose, tip, at };
     if (tools) this.paintTools(ctx, { px: canvas.clientWidth ? art.options.width / canvas.clientWidth : 0 });
     return i;
   }
 
   /**
-   * The ruler and pen where the last paint() left them, on a canvas already scaled to
-   * millimetres. `px` is the size of a screen pixel in mm, below which no line gets thinner.
+   * The light and the pen where the last paint() left them, on a canvas already scaled to
+   * millimetres. `px` is the size of a screen pixel in mm, below which nothing gets thinner.
    */
   paintTools(c, { px = 0, look = this.look } = {}) {
     if (!this.held) return;
-    if (this.held.pose) paintRuler(c, this.held.pose, this.art, px, look);
-    paintPen(c, this.held.tip, px, look);
+    const mirror = this.art.mirrored ? this.art.options.width : 0;
+    for (const { pose, at, age } of this.trail) paintLight(c, pose, { px, at, look, mirror, core: false, alpha: 0.3 * (1 - age / LINGER) ** 1.5 });
+    if (this.held.pose) paintLight(c, this.held.pose, { px, at: this.held.at, look, mirror });
+    paintPoint(c, this.held.tip, { px, look });
   }
 }
 
@@ -125,7 +148,7 @@ function path(c, points, part = 1) {
   return points[points.length - 1];
 }
 
-/** Where the ruler is on its way from one placement to the next line's. */
+/** Where the light is on its way from one placement to the next line's. */
 function between(from, line, t) {
   if (!from) return line.pose;
   const mid = (line.s0 + line.s1) / 2, p = edgePoint(from, mid), q = edgePoint(line.pose, mid);
@@ -135,33 +158,6 @@ function between(from, line, t) {
   pose.x = lerp(p[0], q[0], t) - at[0];
   pose.y = lerp(p[1], q[1], t) - at[1];
   return pose;
-}
-
-/** A clear strip with one fine line round it. `px` is one screen pixel in mm. */
-function paintRuler(ctx, pose, art, px, { ink, veil }) {
-  ctx.save();
-  if (art.mirrored) { ctx.translate(art.options.width, 0); ctx.scale(-1, 1); }
-  ctx.translate(pose.x, pose.y);
-  ctx.rotate(pose.turn);
-  ctx.beginPath();
-  for (const [x, y] of OUTLINE) ctx.lineTo(x, y);
-  ctx.closePath();
-  ctx.fillStyle = veil; ctx.fill();
-  ctx.lineWidth = Math.max(0.22, px); ctx.lineJoin = 'miter'; ctx.strokeStyle = ink; ctx.globalAlpha = 0.62;
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** A needle, with a hair of paper round it so it stays clear on finished darks. */
-function paintPen(ctx, [x, y], px, { ink, paper }) {
-  const r = Math.max(0.65, 0.9 * px);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(2.45); // held from the lower right, clear of the finished lines
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(r, -9); ctx.lineTo(r, -72); ctx.lineTo(-r, -72); ctx.lineTo(-r, -9); ctx.closePath();
-  ctx.lineWidth = Math.max(0.5, 1.6 * px); ctx.strokeStyle = paper; ctx.stroke();
-  ctx.fillStyle = ink; ctx.fill();
-  ctx.restore();
 }
 
 /** The finished drawing, or the part of it in `box`, on a canvas of its own, `scale` pixels to a millimetre. */

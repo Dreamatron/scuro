@@ -1,13 +1,13 @@
 # S K E T C H
 
-Give it a picture. One wavy ruler and one pen will draw it, line by line.
+Give it a picture. One line of light will draw it, over and over.
 
-![A cat's face, half drawn, with the clear wavy ruler and the pen still on the paper](preview.png)
+![A cat's face, half drawn, its shadows first, with a curved line of blue light still at work](preview.png)
 
 **[dreamatron.ai/sketch](https://www.dreamatron.ai/sketch)**
 
-Every line is a trace of the same rigid curved edge. Darkness comes only from
-how close the lines sit. The method comes from a
+Every line is a trace of the same rigid curved edge, drawn with the same pen.
+Darkness comes only from how close the lines sit. The method comes from a
 [video of someone drawing this way by hand](https://x.com/NinaThomas7v/status/2136475481461375070).
 This is a version of it in code.
 
@@ -30,13 +30,22 @@ drawing saves as a PNG, or as an SVG that a pen plotter can follow.
 
 1. It reads which way the forms run, where the outlines are, and how dark each
    spot should be.
-2. It fills the sheet patch by patch, most detailed parts first. In a patch the
-   ruler moves 0.3 mm at a time and turns toward the forms.
-3. The pen comes down only where the paper is still too light. The line's width
+2. It squints: the picture splits into light and shadow, and every shadow becomes
+   a shape with an edge (`shadows.mjs`).
+3. It draws the shadows first. The core shadow, the dark band where a form turns
+   away from the light, comes before the rest of the shadow, which stays a little
+   lighter where light bounces back. Cast shadows keep a crisp edge. Halftones
+   and lights come last.
+4. It works patch by patch. In a patch the ruler moves 0.3 mm at a time and turns
+   toward the forms.
+5. The pen comes down only where the paper is still too light. The line's width
    varies by 8% at random, like a real nib, and never with the picture.
-4. A line stops at a strong outline and at a finished patch.
-5. Colours are turned to grey with the mix that keeps them furthest apart, so a
+6. A line stops at a strong outline, at the edge of a shadow and at a finished
+   patch.
+7. Colours are turned to grey with the mix that keeps them furthest apart, so a
    red-lit face does not sink into dark hair. True white stays bare paper.
+
+`shape: 0` leaves the shadow shapes out and fills the most detailed parts first.
 
 Pale, even areas are allowed to drift from the picture, so that dark folds still
 form there.
@@ -68,6 +77,12 @@ The same options always give the same drawing. Each line in `strokes` keeps the
 ruler placement it was traced from (`pose`, `s0`, `s1`). In a `mirrored` drawing
 the points are flipped left to right and the poses are not.
 
+For something that moves, `sheet(picture, options)` can be told where its patches
+begin: `sheet(...).draw(undefined, starts)`. Give every start a point that travels
+with the subject and the same `key` in every frame, and the lines travel too
+instead of flickering. Pass `sheet(...).map.tone` on as the `tone` option to hold
+the light still.
+
 ## The files
 
 | File | What it does |
@@ -75,9 +90,11 @@ the points are flipped left to right and the poses are not.
 | `index.html` | The page, its look and its controls |
 | `ruler-lines.mjs` | The ruler, the patterns, and SVG |
 | `picture-lines.mjs` | Following a picture |
+| `shadows.mjs`, `maps.mjs` | Finding the shadow shapes and the core shadow |
 | `picture-job.mjs`, `picture-worker.mjs` | Work the drawing out in the background, with progress |
-| `player.mjs`, `stage.mjs` | Play it back with the ruler and pen, on a sheet that fits any screen |
-| `boot.mjs` | The load-in: the ruler traces a solid, then the window parts along its edge |
+| `player.mjs`, `stage.mjs` | Play it back on a sheet that fits any screen |
+| `light.mjs` | The ruler as you see it: one line of light, with a point where the pen is |
+| `boot.mjs`, `iris.mjs` | The load-in: the line becomes 168 copies of itself, they twist into an iris that lights up as the drawing is worked out, and one line sweeps the page in |
 | `lettering.mjs`, `icons.mjs` | The title, and the signs that stand in for words |
 | `story.mjs` | How it works, told without words |
 | `samples.mjs`, `samples/` | The pictures the page offers |
