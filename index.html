@@ -309,11 +309,14 @@ async function wipe(source, me, wait) {
 async function ready(me, wait) {
   wait.over = true;
   await wait.wiped;
-  if (me === job && block.on) await block.end();
+  const covered = block.on;
+  if (me === job && covered) await block.end();
   if (me !== job) return false;
   due = null;
   sounds.loop('scribble', 0);
   photo(null, null);
+  // The paper is all over the photo and comes off next: a photo still fading out would show again.
+  if (covered) $('photo').width = 0;
   return true;
 }
 
