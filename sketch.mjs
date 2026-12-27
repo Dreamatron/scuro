@@ -313,6 +313,12 @@ export class Scribble {
     return new Promise((done) => { this.tell?.(); this.tell = done; });
   }
 
+  /** Take the paper off with the next picture, which is when what is under it has been painted. */
+  lift() {
+    cancelAnimationFrame(this.next);
+    this.next = requestAnimationFrame(() => this.stop());
+  }
+
   stop() {
     this.on = false;
     cancelAnimationFrame(this.next);

@@ -35,6 +35,7 @@ h1 .small{display:none}
 #sheet{position:relative;width:var(--sheet);min-width:min(100%,220px);aspect-ratio:var(--shape);background:#0b0b0b;transition:background .3s}
 #page{display:block;width:100%;height:100%}
 #sheet.working #page{visibility:hidden}
+#sheet.paper{background:#fbfbf8;transition:none}
 #photo{position:absolute;inset:0;width:100%;height:100%;opacity:0;filter:grayscale(1) brightness(1.25);transition:opacity .25s}
 #photo.full{opacity:1;filter:none}
 .working #photo.faint{opacity:.9}
@@ -291,6 +292,7 @@ async function wipe(source, me, wait) {
   if (me !== job) return;
   sounds.loop('rub', 0);
   sounds.loop('hatch', 0);
+  $('sheet').classList.toggle('paper', Boolean(deck.art)); // what was drawn on stays paper, and the photo comes up on it
   reel.clear();
   player.clear();
   $('stage').style.setProperty('--shape', `${source.width}/${source.height}`);
@@ -372,7 +374,7 @@ async function make(at, { anew = false, play = deck.playing } = {}) {
   onDeck(player);
   player.load(art, at);
   $('sheet').classList.remove('working');
-  block.stop();
+  block.lift();
   story.picture(shown.source, art);
   labels();
   player.play(play);
@@ -405,7 +407,7 @@ async function animate(source, me, wait) {
       onDeck(reel);
       $('film').disabled = !reel.whole; // a film has all of its drawings
       $('sheet').classList.remove('working');
-      block.stop();
+      block.lift();
       shown = { choice, seed, source };
       story.picture(source, unpack(frame));
     }
