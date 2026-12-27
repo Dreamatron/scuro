@@ -1,6 +1,7 @@
 # S C U R O
 
-Give it a picture. One line of light will draw it, over and over.
+Give it a picture. One line of light will draw it, over and over. Give it a video,
+and it draws every frame.
 
 ![A cat's face, half drawn, its shadows first, with one fine curved line still at work](preview.png)
 
@@ -21,8 +22,12 @@ node render.mjs 7 out.svg --folds 1.4   # a pattern as SVG, in real millimetres
 node --test
 ```
 
-Pictures are worked out in the browser and never leave the device. A finished
-drawing saves as a PNG, or as an SVG that a pen plotter can follow.
+Choose a file, drop one on the page or paste it. Pictures and videos are worked out
+in the browser and never leave the device. A finished drawing saves as a PNG, or as
+an SVG that a pen plotter can follow.
+
+A video becomes 12 drawings a second and saves as an MP4 without sound. On a fast
+computer 3 seconds take about 15 seconds. Only the first 2 minutes are drawn.
 
 ## How it follows a picture
 
@@ -83,6 +88,14 @@ with the subject and the same `key` in every frame, and the lines travel too
 instead of flickering. Pass `sheet(...).map.tone` on as the `tone` option to hold
 the light still.
 
+## How it follows a video
+
+Drawn one by one, the frames of a video would each get different lines, and the film
+would boil. `follow.mjs` scatters points over the picture and tracks them from frame to
+frame. Every patch of lines starts at one of these points, keeps its part of the ruler
+and turns only as fast as the form under it. The whole clip shares one tone and one mix
+of colours. Where the picture cuts, all points start afresh.
+
 ## The files
 
 | File | What it does |
@@ -93,8 +106,13 @@ the light still.
 | `shadows.mjs`, `maps.mjs` | Finding the shadow shapes and the core shadow |
 | `picture-job.mjs`, `picture-worker.mjs` | Work the drawing out in the background, with progress |
 | `player.mjs`, `stage.mjs` | Play it back on a sheet that fits any screen |
+| `undo.mjs` | Erases the old drawing first, the last line before the others |
+| `clip.mjs`, `follow.mjs` | Read a video frame by frame, and track what moves in it |
+| `clip-job.mjs`, `clip-worker.mjs` | Draw its frames on several processor cores at once |
+| `packed.mjs`, `reel.mjs`, `movie.mjs` | Keep the drawings small, play them, and save them as an MP4 |
 | `light.mjs` | The ruler as you see it: one line of light, with a point where the pen is |
-| `boot.mjs`, `iris.mjs` | The load-in: the line becomes 168 copies of itself, they twist into an iris that lights up as the drawing is worked out, and one line sweeps the page in |
+| `sketch.mjs` | The load-in: loose strokes sketch every part of the page at once, and scribble the paper in over the photo |
+| `sounds.mjs`, `sound-cuts.mjs`, `sounds/` | Pencil, paper and eraser. The sounds were made with GPT |
 | `lettering.mjs`, `icons.mjs` | The title, and the signs that stand in for words |
 | `story.mjs` | How it works, told without words |
 | `samples.mjs`, `samples/` | The pictures the page offers |

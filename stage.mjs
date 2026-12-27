@@ -6,7 +6,7 @@ import { edgePoint } from './ruler-lines.mjs';
 
 export { ON_BLACK, ON_PAPER };
 export const PAPER = ON_PAPER.paper, INK = ON_PAPER.ink;
-const LINGER = 0.2, ARRIVE = 0.7; // seconds a place it has left still shows, and that it takes to come in
+const LINGER = 0.2; // seconds a place it has left still shows
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
 
@@ -18,9 +18,9 @@ export class Stage {
     this.inked = document.createElement('canvas');
     this.ink = this.inked.getContext('2d');
     this.laid = 0;
+    this.rubbed = false; // whether an eraser has been at the ink, and nicked the lines beside those it took
     this.held = null; // where the light and the pen are shown
     this.trail = []; // where the light has just been
-    this.coming = null;
   }
 
   /** Take a drawing and work out when each line starts and ends, in beats. */
@@ -41,9 +41,6 @@ export class Stage {
   /** Forget where the light has been. */
   still() { this.held = null; this.trail = []; }
 
-  /** Let the light come in from another place on the sheet, in mm, the next time it moves. */
-  from(x, y, turn = 0) { this.coming = { pose: { x, y, turn }, tip: [x, y], s: 0, age: 0 }; }
-
   size(width) {
     const { width: w, height: h } = this.art.options, { canvas, inked, ink } = this;
     canvas.width = inked.width = width;
@@ -61,9 +58,18 @@ export class Stage {
     return a;
   }
 
-  layInk(upTo) {
+  layInk(upTo, rub) {
     const { ink, inked, art } = this;
-    if (upTo < this.laid) { ink.save(); ink.resetTransform(); ink.clearRect(0, 0, inked.width, inked.height); ink.restore(); this.laid = 0; }
+    if (rub && upTo < this.laid) {
+      const edge = (1.5 * art.options.width) / inked.width;
+      ink.save();
+      ink.globalCompositeOperation = 'destination-out';
+      while (this.laid > upTo) { const s = art.strokes[--this.laid]; ink.lineWidth = s.width + edge; path(ink, s.points); ink.stroke(); }
+      ink.restore();
+      this.rubbed = true;
+      return;
+    }
+    if (upTo < this.laid || this.rubbed) { ink.save(); ink.resetTransform(); ink.clearRect(0, 0, inked.width, inked.height); ink.restore(); this.laid = 0; this.rubbed = false; }
     for (; this.laid < upTo; this.laid++) {
       ink.lineWidth = art.strokes[this.laid].width;
       path(ink, art.strokes[this.laid].points);
@@ -75,11 +81,12 @@ export class Stage {
    * Paint the drawing at beat `now`. `glide` is 0..1: how far the light and the pen
    * move toward their true place this frame. 1 puts them exactly there; less
    * keeps them from jumping when many lines pass in one frame. `dt` is the seconds
-   * since the last frame, or 0 for a still.
+   * since the last frame, or 0 for a still. With `rub`, lines beyond `now` are taken
+   * off one by one, which is much quicker than drawing all the others again.
    */
-  paint(now, { tools = true, glide = 1, dt = 0 } = {}) {
+  paint(now, { tools = true, glide = 1, dt = 0, rub = false } = {}) {
     const { ctx, canvas, art, times } = this, i = this.at(now), k = canvas.width / art.options.width;
-    this.layInk(i);
+    this.layInk(i, rub);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = this.look.paper;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -102,13 +109,6 @@ export class Stage {
       if (pose && this.held.pose) pose = between(this.held.pose, { ...s, pose }, glide);
       tip = [lerp(this.held.tip[0], tip[0], glide), lerp(this.held.tip[1], tip[1], glide)];
       at = lerp(this.held.at, at, glide);
-    }
-    if (this.coming && pose && dt) {
-      if (!this.coming.age) this.still(); // it was nowhere on the sheet before
-      const from = this.coming, u = 1 - (1 - Math.min(1, (from.age += dt) / ARRIVE)) ** 3;
-      pose = between(from.pose, { ...s, pose }, u);
-      tip = [lerp(from.tip[0], tip[0], u), lerp(from.tip[1], tip[1], u)];
-      if (from.age >= ARRIVE) this.coming = null;
     }
     for (const past of this.trail) past.age += dt;
     this.trail = dt ? this.trail.filter((past) => past.age < LINGER) : [];

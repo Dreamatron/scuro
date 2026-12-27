@@ -1,7 +1,7 @@
 // The page's signs: hairlines on a 24-unit square. Text says the same through aria-label and title.
 
 const SIGNS = {
-  picture: '<path d="M13.5 5H2.5V20H20.5V11.5"/><path d="M2.5 16.5L8 11L12.5 15.5L15 13L20.5 18.5"/><path d="M19 2V8.6M15.7 5.3H22.3"/>',
+  picture: '<path d="M13.5 5H2.5V20H20.5V11.5"/><path d="M2.5 17.5L7.5 12.5L12 17L15 14L20.5 19.5"/><path class="on" d="M5.6 7.2L10.2 9.7L5.6 12.2Z"/><path d="M19 2V8.6M15.7 5.3H22.3"/>',
   play: '<path d="M7.5 4.5L19.5 12L7.5 19.5Z"/>',
   pause: '<path d="M8.5 5V19M15.5 5V19"/>',
   again: '<path d="M19.2 12A7.2 7.2 0 1 1 16.6 6.5"/><path d="M17.2 2.4V7H12.6"/>',
@@ -16,6 +16,8 @@ const SIGNS = {
   copy: '<path d="M8 8H20.5V20.5H8Z"/><path d="M15.5 8V3.5H3.5V15.5H8"/>',
   home: '<path d="M12 2.5L21.5 12L12 21.5L2.5 12Z"/><path class="on" d="M12 9.6L14.4 12L12 14.4L9.6 12Z"/>',
   film: '<path d="M2.5 5H21.5V19H2.5Z"/><path d="M10 9L15 12L10 15Z"/>',
+  sound0: '<path d="M3 9.5H7L12 5V19L7 14.5H3Z"/><path d="M15.5 9L21.5 15M21.5 9L15.5 15"/>',
+  sound1: '<path d="M3 9.5H7L12 5V19L7 14.5H3Z"/><path d="M15.4 9.2Q17.6 12 15.4 14.8M18.2 6.6Q22.2 12 18.2 17.4"/>',
   // The two ends of each slider: least, then most.
   detail0: '<path d="M3 5H21M3 12H21M3 19H21"/>',
   detail1: '<path d="M3 3H21M3 6H21M3 9H21M3 12H21M3 15H21M3 18H21M3 21H21"/>',

@@ -13,47 +13,43 @@ html{background:var(--ground);scrollbar-color:#4a4a4a var(--ground)}
 body{margin:0;background:var(--ground);color:var(--ink);font:300 16px/1.5 Bahnschrift,"DIN Alternate",Barlow,"Segoe UI",sans-serif;overflow-x:clip}
 [hidden]{display:none!important}
 .band{padding-left:max(3.4vw,16px,env(safe-area-inset-left,0px));padding-right:max(3.4vw,16px,env(safe-area-inset-right,0px))}
-.wide{max-width:1320px;margin-inline:auto}
+.wide{max-width:1560px;margin-inline:auto}
 h1,h2,p{margin:0}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sign{display:block;width:24px;height:24px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.15;stroke-linejoin:miter;pointer-events:none}
 .sign .on{fill:currentColor;stroke:none}
 
-header{position:relative;z-index:2;padding-top:clamp(20px,3vw,34px)}
+header{position:relative;z-index:2;padding-block:clamp(18px,2.4vw,30px) clamp(16px,1.8vw,24px)}
 h1 svg{display:block;width:100%;height:auto}
 h1 .small{display:none}
-.edge{display:block;width:100%;height:34px;margin-block:10px 14px;overflow:visible}
-.edge path{fill:none;stroke:var(--ink);stroke-width:1;vector-effect:non-scaling-stroke}
 
 #top{position:relative;overflow:clip;padding-bottom:clamp(24px,4vw,48px)}
-#bench{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:22px clamp(22px,3vw,48px);align-items:start}
+/* What to do with the drawing on the left, how it is drawn on the right, and the sheet in the middle of the page. */
+#bench{--side:240px;display:grid;grid-template-columns:var(--side) minmax(0,1fr) var(--side);gap:22px clamp(24px,2.4vw,40px);align-items:start}
 #over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
-#stage{display:grid;gap:12px;justify-items:center}
+#bench>*{grid-row:1}
+#stage{--shape:451/300;--room:318px;--sheet:min(100%,calc((100dvh - var(--room))*var(--shape)));grid-column:2;display:grid;gap:12px;justify-items:center}
 /* The line of light passes under the title and the controls, never over them. */
-#panel,.bar,#tiles{position:relative;z-index:2;background:var(--ground);box-shadow:0 0 0 10px var(--ground)}
-#panel{display:grid;gap:16px}
-#sheet{--shape:451/300;position:relative;width:min(100%,calc((100dvh - 345px)*var(--shape)));min-width:min(100%,220px);aspect-ratio:var(--shape);background:#0b0b0b;transition:background .3s}
+#strip,#panel,.bar,#tiles{position:relative;z-index:2;background:var(--ground);box-shadow:0 0 0 10px var(--ground)}
+#panel{grid-column:3}
+#sheet{position:relative;width:var(--sheet);min-width:min(100%,220px);aspect-ratio:var(--shape);background:#0b0b0b;transition:background .3s}
 #page{display:block;width:100%;height:100%}
 #sheet.working #page{visibility:hidden}
 #photo{position:absolute;inset:0;width:100%;height:100%;opacity:0;filter:grayscale(1) brightness(1.25);transition:opacity .25s}
 #photo.full{opacity:1;filter:none}
 .working #photo.faint{opacity:.9}
-#sheet>i{position:absolute;width:16px;height:16px;border:solid var(--ink);border-width:0;opacity:.7;pointer-events:none}
-#sheet>i:nth-of-type(1){left:-9px;top:-9px;border-width:1px 0 0 1px}#sheet>i:nth-of-type(2){right:-9px;top:-9px;border-width:1px 1px 0 0}
-#sheet>i:nth-of-type(3){right:-9px;bottom:-9px;border-width:0 1px 1px 0}#sheet>i:nth-of-type(4){left:-9px;bottom:-9px;border-width:0 0 1px 1px}
-/* While the lines are worked out, the line comes down the picture as far as the work has. */
-#sweep{position:absolute;inset:0;overflow:clip;opacity:0;transition:opacity .2s}
-.working #sweep{opacity:1}
-#sweep svg{position:absolute;left:0;top:calc(var(--share,0)*100%);width:100%;height:28px;margin-top:-14px;overflow:visible;transition:top .28s linear;filter:drop-shadow(0 0 7px var(--glow)) drop-shadow(0 0 18px var(--glow))}
-#sweep path{fill:none;stroke:#fff;stroke-width:1.6;vector-effect:non-scaling-stroke}
-#sweep::after{content:"";position:absolute;inset:calc(var(--share,0)*100%) 0 0;background:#050505b3;transition:top .28s linear}
-.unroll #page{animation:unroll .62s var(--arrive)}
-@keyframes unroll{from{clip-path:inset(50% 0)}to{clip-path:inset(0)}}
-.drop #sheet{outline:2px solid var(--ink);outline-offset:14px}
-.bar{display:flex;gap:16px;align-items:center;width:100%;margin-top:9px}
-.bar input{flex:1}
-#play{flex:none;width:46px;padding:0}
-#count{min-width:3.6em}
+/* While the lines are worked out, the picture is scribbled over with paper, as far as the work has come. */
+#block{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* A picture held over the page: the sheet clears to take it. */
+#here{position:absolute;inset:0;display:grid;opacity:0;background:#050505e6;box-shadow:inset 0 0 0 2px var(--ink);pointer-events:none;transition:opacity .16s}
+#here .sign{width:clamp(56px,16%,104px);height:auto;aspect-ratio:1;stroke-width:.6;transform:translateY(-14px);transition:transform .32s var(--arrive)}
+.drop #over{opacity:0}.drop #here{opacity:1}.drop #here .sign{transform:none}
+.bar{display:flex;gap:4px 16px;align-items:center;width:max(var(--sheet),min(100%,540px))}
+#scrub{flex:1}
+.bar button{flex:none;width:46px}
+#count{min-width:3.2em}
+#pace{flex:0 0 clamp(150px,24%,204px)}
+#sound{border-color:transparent;color:var(--soft)}#sound:hover{border-color:var(--ink);color:#fff}
 
 button{font:inherit;min-height:46px;padding:0;color:var(--ink);background:none;border:1px solid var(--hair);border-radius:0;cursor:pointer;transition:background .18s,color .18s,border-color .18s,box-shadow .18s}
 button:hover{border-color:var(--ink);box-shadow:0 0 0 3px var(--faint)}
@@ -64,29 +60,27 @@ button:disabled{opacity:.6;cursor:progress}
 #pick .sign{width:50%;height:auto;aspect-ratio:1;stroke-width:.95}
 #pick:hover{background:#fff;box-shadow:0 0 0 4px var(--hair),0 0 34px var(--glow)}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-#tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,92px);justify-content:start;gap:10px;width:100%}
+#tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,92px);justify-content:center;gap:10px;width:100%}
 #tiles button{padding:0;aspect-ratio:1;min-height:0;overflow:hidden}
 #tiles :is(img,canvas){display:block;width:100%;height:100%;object-fit:cover;filter:grayscale(1) brightness(.72);transition:filter .25s}
 #tiles button:is(:hover,[aria-pressed=true]) :is(img,canvas){filter:none}
+#tiles button{position:relative}#tiles button:not(#pick) .sign{position:absolute;inset:0;z-index:1;width:36%;height:auto;aspect-ratio:1;fill:#fff;stroke:#050505;stroke-width:.8}
 #tiles [aria-pressed=true]{outline:1px solid var(--ink);outline-offset:3px}
-/* What can be done with the drawing, as one strip of signs. */
-#strip{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;padding:1px;background:var(--hair)}
-#strip button{border:0;background:var(--ground);color:var(--soft)}
-#strip button:hover{position:relative;z-index:1;color:#fff}
+#strip{grid-column:1;justify-self:end;display:grid;grid-auto-rows:46px;grid-template-columns:46px;gap:4px}
+#strip button{border-color:transparent;color:var(--soft)}
+#strip button:hover{border-color:var(--ink);color:#fff}
+#film{background:linear-gradient(var(--ink),var(--ink)) 0 100%/calc(100%*var(--share,0)) 2px no-repeat}
 #strip button:active{background:var(--ink);color:var(--ground)}
-#strip [aria-pressed=true]{color:var(--ink);background:linear-gradient(var(--ink),var(--ink)) 50% 100%/100% 2px no-repeat var(--ground)}
+#strip [aria-pressed=true]{color:var(--ink);background:linear-gradient(var(--ink),var(--ink)) 50% 100%/100% 2px no-repeat}
 /* A problem is told on the drawing, right above the pictures it is about. */
 #note{position:absolute;z-index:2;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:9px 14px;background:var(--ground);font-size:15px}#note:empty{display:none}
-/* One diamond is one part of the work: an outline while it waits, white once it is in. */
-#work{display:flex;justify-content:space-between;height:14px;align-items:center;padding-inline:3px}
-#work i{width:7px;height:7px;border:1px solid #ececec52;transform:rotate(45deg)}
-#work[data-idle]{opacity:.5}
-#work i.in{background:var(--ink);border-color:var(--ink)}
-@media(prefers-reduced-motion:no-preference){#work i.in{animation:land .62s cubic-bezier(.65,0,.25,1)}}
-@keyframes land{0%{transform:rotate(45deg) scale(.6);background:#5c5d5c;box-shadow:0 0 0 0 var(--glow)}45%{transform:rotate(135deg) scale(1.25);background:#fff;box-shadow:0 0 0 2.5px var(--glow)}100%{transform:rotate(225deg);box-shadow:0 0 0 0 var(--glow)}}
+/* How far the lines are worked out, along the foot of the sheet, and only while they are. */
+#work{position:absolute;inset:100% 0 auto;height:2px;background:var(--hair)}
+#work::after{content:"";display:block;height:100%;background:#fff;transform:scaleX(var(--share,0));transform-origin:0 0;transition:transform .2s linear}
 .set{display:grid}
-.set label.ends{display:grid;grid-template-columns:20px minmax(0,1fr) 20px;gap:16px;align-items:center;min-height:44px;color:var(--soft)}
+.ends{display:grid;grid-template-columns:20px minmax(0,1fr) 20px;gap:16px;align-items:center;min-height:44px;color:var(--soft)}
 .ends .sign{width:20px;height:20px}
+#pace{grid-template-columns:18px minmax(0,1fr) 18px;gap:12px}
 output{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:var(--soft);white-space:nowrap}
 input[type=range]{--p:0%;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:1px;background:linear-gradient(90deg,var(--ink) var(--p),var(--hair) var(--p))}
@@ -108,10 +102,6 @@ input[type=range]:is(:hover,:active)::-moz-range-thumb{box-shadow:0 0 0 3px var(
 #how ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(12px,1.6vw,24px)}
 #how canvas{display:block;width:100%;aspect-ratio:4/3;background:#0d0d0d}
 #how li:last-child canvas{touch-action:pan-y;cursor:ew-resize}
-/* A scene is numbered in diamonds, lit once it is being told. */
-#how p{display:flex;justify-content:center;gap:11px;height:44px;align-items:center}
-#how i{width:6px;height:6px;border:1px solid #ececec52;transform:rotate(45deg);transition:background .4s,border-color .4s}
-#how .told i{background:var(--ink);border-color:var(--ink)}
 footer{display:flex;justify-content:center;gap:6px;padding-block:22px 30px}
 footer a{display:grid;width:46px;height:46px;color:var(--soft);transition:color .18s}footer a:hover{color:#fff}
 
@@ -120,25 +110,19 @@ dialog div{display:flex;gap:8px;justify-content:flex-end;align-items:center}dial
 dialog::backdrop{background:#000d}
 dialog img{display:block;width:100%;max-height:66dvh;object-fit:contain;margin:0 0 16px;-webkit-touch-callout:default}
 
-@media(pointer:fine){.set label.ends{min-height:38px}input[type=range]{height:38px}}
-@media(max-width:900px){#bench{grid-template-columns:minmax(0,1fr) 262px}#strip{grid-template-columns:repeat(3,1fr)}#how ol{grid-template-columns:repeat(2,minmax(0,1fr))}#how li:last-child{grid-column:1/-1}}
-@media(max-width:680px){#over{display:none}h1 .large{display:none}h1 .small{display:block}#bench{grid-template-columns:minmax(0,1fr);gap:18px}#panel{display:contents}#panel>*{position:relative;z-index:2;background:var(--ground)}#work{order:-1}#strip{grid-template-columns:repeat(6,1fr);background:var(--hair)!important}#sheet{width:min(100%,calc((100dvh - 290px)*var(--shape)))}#tiles{grid-auto-columns:minmax(0,58px);gap:5px}}
+@media(pointer:fine){.ends{min-height:38px}input[type=range]{height:38px}}
+@media(max-width:1360px){#bench{--side:200px}}
+/* Too narrow for room on both sides: they go under the sheet. */
+@media(max-width:1100px){
+#bench{grid-template-columns:minmax(0,1fr);gap:14px}#bench>*{grid-area:auto}
+#strip{justify-self:stretch;grid-template-columns:repeat(6,1fr)}
+.set{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
+#how ol{grid-template-columns:repeat(2,minmax(0,1fr))}#how li:last-child{grid-column:1/-1}}
+@media(max-width:680px){#over{display:none}h1 .large{display:none}h1 .small{display:block}.set{grid-template-columns:minmax(0,1fr)}
+#stage{--room:380px}.bar{flex-wrap:wrap}#scrub{flex:1 0 100%;order:-1}#pace{flex:1}#tiles{grid-auto-columns:minmax(0,58px)}}
 
-/* Arriving: the title traces itself, hairlines are drawn, and each part comes in behind the last. */
-@media(prefers-reduced-motion:no-preference){
-h1 path{stroke-dasharray:1.1}
-[data-boot] h1 path{stroke-dashoffset:1.1}
-[data-boot]:not([data-arriving]) :is(.edge,#bench>*,#panel>*){opacity:0}
-[data-arriving] h1 path{animation:trace .8s cubic-bezier(.65,0,.15,1) calc(.14s + var(--at)) backwards,cool 1.1s ease-out calc(.14s + var(--at)) backwards}
-[data-arriving] .edge{animation:draw 1.1s cubic-bezier(.7,0,.2,1) .1s backwards}
-[data-arriving] #stage{animation:rise .9s var(--arrive) .22s backwards}
-[data-arriving] #panel>*{animation:rise .8s var(--arrive) backwards}
-[data-arriving] #panel>:nth-child(1){animation-delay:.3s}[data-arriving] #panel>:nth-child(2){animation-delay:.38s}[data-arriving] #panel>:nth-child(3){animation-delay:.44s}
-@keyframes trace{from{stroke-dashoffset:1.1}to{stroke-dashoffset:0}}
-@keyframes cool{0%,45%{stroke:#fff}}
-@keyframes draw{from{clip-path:inset(-20px 50%)}to{clip-path:inset(-20px 0)}}
-@keyframes rise{from{opacity:0;transform:translateY(26px)}}
-}
+/* Nothing is seen until the page can sketch itself in (sketch.mjs). */
+[data-boot] :is(main,footer){visibility:hidden}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -148,43 +132,44 @@ h1 path{stroke-dasharray:1.1}
     <div class="wide">
       <header>
         <h1 aria-label="Scuro"></h1>
-        <svg class="edge" preserveAspectRatio="none" aria-hidden="true"></svg>
       </header>
       <div id="bench">
         <div id="stage">
-          <div id="sheet">
+          <div id="sheet" data-frame>
             <canvas id="page" role="img" aria-label="The ink drawing, made of one curve, traced over and over"></canvas>
             <canvas id="photo" aria-hidden="true"></canvas>
-            <div id="sweep" aria-hidden="true"><svg preserveAspectRatio="none"></svg></div>
-            <i></i><i></i><i></i><i></i>
+            <canvas id="block" aria-hidden="true"></canvas>
+            <b id="here" data-sign="picture" aria-hidden="true"></b>
+            <div id="work" role="progressbar" aria-label="Working out the lines" aria-valuemin="0" aria-valuemax="100" hidden></div>
             <p id="note" role="status"></p>
           </div>
           <div class="bar">
             <button id="play" type="button" data-sign="pause"></button>
             <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in the drawing">
             <output id="count" for="scrub" aria-label="Lines drawn"></output>
+            <label class="ends" id="pace" title="Speed"><input id="speed" form="panel" type="range" min="0" max="100" value="55" aria-label="Speed"></label>
+            <button id="sound" type="button" data-sign="sound1" title="Sound" aria-pressed="true"></button>
           </div>
           <div id="tiles" role="group" aria-label="Pictures to draw">
-            <button id="pick" type="button" data-sign="picture" title="Give it a picture" aria-label="Give it a picture. It stays on this device."></button>
+            <button id="pick" type="button" data-sign="picture" title="Give it a picture or a video, or drop one anywhere" aria-label="Give it a picture or a video. It stays on this device."></button>
           </div>
-          <input id="file" type="file" accept="image/*" aria-label="Picture" hidden>
+          <input id="file" type="file" accept="image/*,video/*" aria-label="Picture or video" hidden>
+        </div>
+        <div id="strip" role="group" aria-label="The drawing">
+          <button id="png" type="button" data-sign="png" title="Save the picture"></button>
+          <button id="svg" type="button" data-sign="svg" title="Save the lines (SVG)"></button>
+          <button id="film" type="button" data-sign="film" title="Save the film" hidden></button>
+          <button id="fresh" type="button" data-sign="dice" title="Draw it another way"></button>
+          <button id="compare" type="button" data-sign="eye" title="See the original" aria-pressed="false"></button>
+          <button id="tools" type="button" data-sign="tools" title="Show the line of light" aria-pressed="true"></button>
+          <button id="restore" type="button" data-sign="reset" title="Put the settings back"></button>
         </div>
         <form id="panel">
-          <div id="work" role="progressbar" aria-label="Working out the lines" aria-valuemin="0" aria-valuemax="100" data-idle></div>
-          <div id="strip" role="group" aria-label="The drawing">
-            <button id="png" type="button" data-sign="png" title="Save the picture"></button>
-            <button id="svg" type="button" data-sign="svg" title="Save the lines (SVG)"></button>
-            <button id="fresh" type="button" data-sign="dice" title="Draw it another way"></button>
-            <button id="compare" type="button" data-sign="eye" title="See the original" aria-pressed="false"></button>
-            <button id="tools" type="button" data-sign="tools" title="Show the line of light" aria-pressed="true"></button>
-            <button id="restore" type="button" data-sign="reset" title="Put the settings back"></button>
-          </div>
           <div class="set">
             <label class="ends" title="Detail"><input id="detail" type="range" min="160" max="440" step="10" value="330" aria-label="Detail"></label>
             <label class="ends" title="Contrast"><input id="contrast" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Contrast"></label>
             <label class="ends" title="Pen width"><input id="pen" type="range" min="0.18" max="0.6" step="0.01" value="0.27" aria-label="Pen width"></label>
             <label class="ends" title="Dark folds"><input id="folds" type="range" min="0" max="1.8" step="0.1" value="1" aria-label="Dark folds"></label>
-            <label class="ends" title="Speed"><input id="speed" type="range" min="0" max="100" value="55" aria-label="Speed"></label>
             <div id="mix" role="radiogroup" aria-label="Which colours look light">
               <label title="Keep colours apart" style="--c:linear-gradient(135deg,#ececec 34%,#8d8d8d 34% 66%,#404040 66%)"><input type="radio" name="mix" value="auto" aria-label="Keep colours apart" checked></label>
               <label title="Plain grey" style="--c:#8d8d8d"><input type="radio" name="mix" value="natural" aria-label="Plain grey"></label>
@@ -200,35 +185,39 @@ h1 path{stroke-dasharray:1.1}
   </section>
   <section id="how" class="band">
     <div class="wide">
-      <svg class="edge" preserveAspectRatio="none" aria-hidden="true" style="margin-block:0 34px"></svg>
       <h2 class="unseen">How one line makes a picture</h2>
       <ol id="story">
-        <li><canvas role="img" aria-label="One wavy line is traced"></canvas><p aria-hidden="true"><i></i></p></li>
-        <li><canvas role="img" aria-label="It moves a little each time, and the lines run side by side"></canvas><p aria-hidden="true"><i></i><i></i></p></li>
-        <li><canvas role="img" aria-label="It turns a little each time, and one side closes into a dark fold"></canvas><p aria-hidden="true"><i></i><i></i><i></i></p></li>
-        <li><canvas role="img" aria-label="Lines are left out where a ball catches the light"></canvas><p aria-hidden="true"><i></i><i></i><i></i><i></i></p></li>
-        <li><canvas role="img" aria-label="The picture on one side of the line, and its drawing on the other"></canvas><p aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p></li>
+        <li><canvas role="img" aria-label="One wavy line is traced"></canvas></li>
+        <li><canvas role="img" aria-label="It moves a little each time, and the lines run side by side"></canvas></li>
+        <li><canvas role="img" aria-label="It turns a little each time, and one side closes into a dark fold"></canvas></li>
+        <li><canvas role="img" aria-label="Lines are left out where a ball catches the light"></canvas></li>
+        <li><canvas role="img" aria-label="The picture on one side of the line, and its drawing on the other"></canvas></li>
       </ol>
     </div>
   </section>
 </main>
 <footer class="band">
   <a href="https://www.dreamatron.ai/" data-sign="home" title="D R E A M A T R O N" aria-label="Dreamatron"></a>
-  <a href="https://x.com/NinaThomas7v/status/2136475481461375070" data-sign="film" title="The hand that did it first" aria-label="The video this method comes from, drawn by hand"></a>
 </footer>
 <dialog id="keep" aria-label="Save your drawing">
   <img id="shot" alt="The finished drawing">
   <div><p id="keephow"></p><button id="copy" type="button" data-sign="copy" title="Copy the lines (SVG)"></button><button id="shut" type="button" data-sign="close" title="Close"></button></div>
 </dialog>
 <script type="module">
-import { RULER, toSVG } from './ruler-lines.mjs';
+import { toSVG } from './ruler-lines.mjs';
 import { PICTURE, longSide } from './picture-lines.mjs';
 import { drawAway } from './picture-job.mjs';
+import { drawClip } from './clip-job.mjs';
+import { openClip } from './clip.mjs';
+import { canFilm, film } from './movie.mjs';
+import { Reel } from './reel.mjs';
+import { unpack } from './packed.mjs';
 import { Player } from './player.mjs';
-import { showBoot } from './boot.mjs';
+import { Scribble, sketchIn } from './sketch.mjs';
 import { lettering } from './lettering.mjs';
 import { INK, PAPER, finished, readPicture } from './stage.mjs';
 import { sign } from './icons.mjs';
+import { Sounds } from './sounds.mjs';
 import { Story } from './story.mjs';
 import { SAMPLES } from './samples.mjs';
 
@@ -250,7 +239,7 @@ function say(text = '', { seen = true } = {}) {
   clearTimeout(told);
   $('note').textContent = text;
   $('note').classList.toggle('unseen', !seen);
-  if (text && seen) told = setTimeout(say, 9000);
+  if (text && seen) { told = setTimeout(say, 9000); sounds.play('no'); }
 }
 
 // ------------------------------------------------------------- the title
@@ -261,22 +250,12 @@ $('page').ownerDocument.querySelector('h1').append(...[['large', { wide: 16.92, 
   return s;
 }));
 
-/** The line, as a hairline across a box. */
-function drawEdge(svg) {
-  const w = svg.clientWidth, k = 2.6, y = (x) => 14 + RULER.f((x - w / 2) / k) * 1.15;
-  if (!w) return;
-  let line = '';
-  for (let x = 0; x <= w; x += 6) line += `${x ? 'L' : 'M'}${x} ${y(x).toFixed(1)}`;
-  svg.setAttribute('viewBox', `0 0 ${w} ${svg.clientHeight}`);
-  svg.innerHTML = `<path d="${line}"/>`;
-}
-const edges = new ResizeObserver((all) => { for (const { target } of all) drawEdge(target); });
-for (const e of document.querySelectorAll('.edge, #sweep svg')) edges.observe(e);
-
-const player = new Player($('page'), { overlay: $('over'), shape: $('sheet'), onPaint: show }), story = new Story($('story'), { still: calm }), loaded = new Map();
-let choice = SAMPLES[0].id, seed = 7, art = null, shown = null, job = 0, mine = 0, boot = null, share = 0;
-const PIPS = 24;
-$('work').append(...Array.from({ length: PIPS }, () => document.createElement('i')));
+const player = new Player($('page'), { overlay: $('over'), shape: $('stage'), calm, onPaint: show }), reel = new Reel($('page'), { onPaint: showFrame }), story = new Story($('story'), { still: calm }), block = new Scribble($('block'), { paper: PAPER }), sounds = new Sounds(), loaded = new Map();
+let choice = SAMPLES[0].id, seed = 7, art = null, shown = null, job = 0, mine = 0;
+/** What is on the sheet: the player with one drawing, or the reel with a clip's. */
+let deck = player, halt = null;
+/** How the drawing that is being worked out is to begin, until it does. */
+let due = null;
 
 // ------------------------------------------------------------ the drawing
 
@@ -297,91 +276,172 @@ function photo(source, how) {
   $('compare').setAttribute('aria-pressed', how === 'full');
 }
 
-/** How far the work is, 0 to 1, or null when there is none. */
-function busy(amount) {
-  share = amount ?? 1;
-  $('work').toggleAttribute('data-idle', amount === null);
+/** How far the work is, 0 to 1, or null when there is none. `cover` is how far the photo is scribbled over. */
+function busy(amount, cover = amount) {
+  const share = amount ?? 1;
+  $('work').hidden = amount === null;
   $('work').setAttribute('aria-valuenow', Math.round(share * 100));
-  [...$('work').children].forEach((pip, i) => pip.classList.toggle('in', amount !== null && i < amount * PIPS));
-  $('sheet').style.setProperty('--share', share);
-  if (amount === null) $('sheet').classList.remove('working');
+  $('work').style.setProperty('--share', share);
+  block.set(cover ?? 1);
 }
 
-/** Work out the chosen picture with the current settings, then show it from `at`, 0 to 1. */
-async function make(at, { newPicture = false, play = player.playing } = {}) {
-  const me = ++job;
+/** Take the old drawing off, line by line. If the new one is not there by then, the photo is scribbled over until it is. */
+async function wipe(source, me, wait) {
+  if (!calm) await deck.erase();
+  if (me !== job) return;
+  sounds.loop('rub', 0);
+  sounds.loop('hatch', 0);
+  reel.clear();
+  player.clear();
+  $('stage').style.setProperty('--shape', `${source.width}/${source.height}`);
+  $('count').textContent = '';
+  sign($('play'), 'play');
+  $('play').title = '';
+  $('scrub').value = 0;
+  filled($('scrub'));
+  if (wait.over) return;
+  photo(source, 'faint');
+  $('sheet').classList.add('working');
+  if (!calm) { block.begin(); sounds.loop('scribble', 1); }
+}
+
+/** The old drawing is gone and the last of the paper goes in: the new one can begin. Resolves to whether it still should. */
+async function ready(me, wait) {
+  wait.over = true;
+  await wait.wiped;
+  if (me === job && block.on) await block.end();
+  if (me !== job) return false;
+  due = null;
+  sounds.loop('scribble', 0);
+  photo(null, null);
+  return true;
+}
+
+/** Work out the chosen picture with the current settings, then show it from `at`, 0 to 1. `anew` clears the sheet first. */
+async function make(at, { anew = false, play = deck.playing } = {}) {
+  // A setting changed before the drawing has begun changes nothing about how it is to begin.
+  if (due && !anew) ({ at, play } = due);
+  if (anew || due) due = { at, play };
+  const me = ++job, wait = { over: false, wiped: null };
+  halt?.abort();
+  halt = null;
   say('Working out the lines', { seen: false });
   busy(0);
+  if (due) { photo(null, null); if (!calm) deck.erase(); }
   try {
     const source = await picture(choice);
     if (me !== job) return;
-    if (newPicture) {
-      player.play(false);
-      player.clear();
-      $('sheet').style.setProperty('--shape', `${source.width}/${source.height}`);
-      $('count').textContent = '';
-      $('scrub').value = 0;
-      filled($('scrub'));
-      photo(source, 'faint');
-      $('sheet').classList.add('working');
-    }
-    const pen = read('pen'), next = await drawAway(source, {
-      seed, size: longSide(source.width, source.height, read('detail')), contrast: read('contrast'), folds: read('folds'), pen, step: (pen * PICTURE.step) / PICTURE.pen,
-    }, { mix: setting('mix').value, progress: (amount) => { if (me === job) busy(amount); } });
+    if (due) wait.wiped = wipe(source, me, wait);
+    if (source.clip) { await animate(source, me, wait); return; }
+    const next = await drawAway(source, options(source, 1), { mix: setting('mix').value, progress: (amount) => { if (me === job) busy(amount); } });
     if (me !== job) return;
     if (!next.strokes.length) throw new Error('blank');
+    busy(null);
+    say();
+    if (!(await ready(me, wait))) return;
     art = next;
+    reel.clear();
     shown = { choice, seed, source };
   } catch (error) {
-    boot?.done();
-    boot = null;
+    wait.over = true;
+    await wait.wiped;
     if (me !== job) return;
+    due = null;
     busy(null);
+    sounds.loop('scribble', 0);
+    block.stop();
+    $('sheet').classList.remove('working');
     say(error.message === 'blank' ? 'Too pale to draw.' : 'That one would not draw.');
     if (error.message !== 'blank') console.error(error);
     photo(null, null);
+    if (loaded.get(choice)?.clip && deck === reel && reel.art) return;
+    if (shown?.source.clip) return choose(SAMPLES[0].id);
     if (shown) {
       // Go back to the last drawing, so what is on the sheet is what gets saved.
       ({ choice, seed } = shown);
       loaded.set(choice, shown.source);
       tiles();
+      onDeck(player);
       player.load(art, 1);
-      labels();
     }
     return;
   }
-  const arriving = boot?.gone;
-  if (boot) {
-    share = 1;
-    await boot.done();
-    boot = null;
-    if (me !== job) return;
-  }
-  busy(null);
-  say();
-  photo(null, null);
+  onDeck(player);
   player.load(art, at);
+  $('sheet').classList.remove('working');
+  block.stop();
   story.picture(shown.source, art);
   labels();
-  // The line that worked the picture out goes on to draw it: from the foot of the window after
-  // the load-in, and from the foot of the sheet after that.
-  if (arriving) {
-    await arriving;
-    if (me !== job) return;
-  } else if (newPicture) {
-    $('sheet').classList.remove('unroll');
-    void $('sheet').offsetWidth;
-    $('sheet').classList.add('unroll');
-  }
-  if (newPicture) player.enter(arriving ? innerHeight - $('sheet').getBoundingClientRect().top : $('sheet').clientHeight);
   player.play(play);
 }
 
+/** The settings, for a sheet `share` as large as the one for a still picture. */
+function options({ width, height }, share) {
+  const pen = read('pen');
+  return { seed, size: longSide(width, height, read('detail') * share), contrast: read('contrast'), folds: read('folds'), pen, step: (pen * PICTURE.step) / PICTURE.pen };
+}
+
+/** Work the controls for `which`: the player or the reel. */
+function onDeck(which) {
+  deck = which;
+  $('film').hidden = deck !== reel || !canFilm();
+  $('tools').hidden = deck === reel;
+  labels();
+}
+
+/** Draw every frame of a clip. Each one is shown as soon as it is there, and at the end they play. */
+async function animate(source, me, wait) {
+  const { clip } = source, { signal } = (halt = new AbortController());
+  busy(0);
+  const drawn = async (k, frame) => {
+    if (me !== job) return;
+    if (!k) {
+      if (!(await ready(me, wait))) return;
+      player.clear();
+      reel.open(clip.count);
+      onDeck(reel);
+      $('sheet').classList.remove('working');
+      block.stop();
+      shown = { choice, seed, source };
+      story.picture(source, unpack(frame));
+    }
+    reel.add(frame);
+    busy((k + 1) / clip.count);
+  };
+  if (!(await drawClip(clip, options(source, 0.7), { mix: setting('mix').value, drawn, signal, starting: (share) => { if (me === job) busy(0, share); } })) || me !== job) return;
+  busy(null);
+  say();
+  sounds.play('done');
+  if (reel.following && !calm) reel.play();
+}
+
+let drawn = 0, struck = 0, drawing = false;
+/** The pen is heard: line by line while it is slow, and as one steady hatching once it is not. */
+function hear(line) {
+  const now = performance.now(), slow = player.linesPerSecond < 30, going = player.playing && !player.erasing;
+  sounds.loop('rub', player.erasing ? 1 : 0, 1.2);
+  sounds.loop('hatch', going && !slow ? 0.6 + player.speed / 250 : 0, 0.84 + player.speed / 260);
+  if (going && slow && line > drawn && now - struck > 90) { struck = now; sounds.play('stroke'); }
+  if (drawing && !going && player.done) sounds.play('done');
+  drawn = line;
+  drawing = going;
+}
+
 function show(line) {
+  hear(line);
   $('scrub').value = player.part * 1000;
   filled($('scrub'));
   $('count').textContent = line.toLocaleString();
   const [name, text] = player.playing ? ['pause', 'Pause'] : player.done ? ['again', 'Draw again'] : ['play', 'Draw'];
+  if ($('play').title !== text) { sign($('play'), name); $('play').title = text; }
+}
+
+function showFrame(at) {
+  sounds.loop('rub', reel.erasing ? 1 : 0, 1.2);
+  $('scrub').value = reel.part * 1000;
+  filled($('scrub'));
+  $('count').textContent = `${at + 1}/${reel.count}`;
+  const [name, text] = reel.playing ? ['pause', 'Pause'] : ['play', 'Play'];
   if ($('play').title !== text) { sign($('play'), name); $('play').title = text; }
 }
 
@@ -400,8 +460,11 @@ function tiles() {
       const c = document.createElement('canvas'), from = loaded.get('own').canvas;
       c.width = from.width; c.height = from.height; c.getContext('2d').drawImage(from, 0, 0);
       b.append(c);
+      if (loaded.get('own').clip) sign(b, 'play');
     } else b.append(Object.assign(new Image(), { src: `./samples/${id}.webp`, alt: '' }));
     b.onclick = () => choose(id);
+    b.draggable = true;
+    b.ondragstart = () => { carried = id; };
     return b;
   }));
 }
@@ -409,32 +472,64 @@ function tiles() {
 function choose(id) {
   choice = id;
   seed = 7;
+  sounds.play('paper');
   tiles();
-  make(calm ? 1 : 0, { newPicture: true, play: !calm });
+  make(calm ? 1 : 0, { anew: true, play: !calm });
+}
+
+/** A file as a picture, or else as a clip, with its first frame as the picture. */
+async function given(file) {
+  if (!file.type.startsWith('video/')) try { return await readPicture(file); } catch (error) { if (file.type.startsWith('image/')) throw error; }
+  const clip = await openClip(file, innerWidth < 700 ? 480 : 640), { width, height } = clip, canvas = document.createElement('canvas');
+  await clip.read(0);
+  canvas.width = width; canvas.height = height; canvas.getContext('2d').drawImage(clip.canvas, 0, 0);
+  return { width, height, canvas, clip };
 }
 
 async function own(file) {
   if (!file) return;
   const me = ++mine;
   let next;
-  try { next = await readPicture(file); } catch {
-    say('Not a picture it can read. Try JPEG, PNG or WebP.');
+  try { next = await given(file); } catch {
+    say('Not a picture or a video it can read.');
     return;
   }
-  if (me !== mine) return;
+  if (me !== mine) { next.clip?.close(); return; }
+  const before = loaded.get('own')?.clip;
   if (Math.min(next.width, next.height) < SMALLEST) { say('Too small to draw.'); return; }
   loaded.set('own', next);
   choose('own');
+  before?.close();
   if (innerWidth <= 680) $('stage').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 }
 
 $('pick').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => { own($('file').files[0]); $('file').value = ''; });
-const image = (list) => [...(list ?? [])].find((f) => f.type.startsWith('image/')) ?? list?.[0];
-for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, (e) => {
+const image = (list) => [...(list ?? [])].find((f) => /^(image|video)\//.test(f.type)) ?? list?.[0];
+
+/** A picture dragged out of another page: its file if the browser gives one, or else its address. */
+async function dropped(data) {
+  const file = image(data.files), html = data.getData('text/html');
+  const address = new DOMParser().parseFromString(html, 'text/html').querySelector('img,video,source')?.src || data.getData('text/uri-list').split(/\r?\n/).find((line) => line && !line.startsWith('#'));
+  if (file) return own(file);
+  if (!address) return say('That is not a picture or a video.');
+  try {
+    const answer = await fetch(address, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!answer.ok) throw new Error(`${answer.status}`);
+    await own(await answer.blob());
+  } catch { say('That site keeps its pictures. Save it first, then drop the file.'); }
+}
+let carried = null; // one of the page's own pictures, being dragged
+const holds = (e) => carried !== null || ['Files', 'text/uri-list', 'text/html'].some((type) => e.dataTransfer?.types.includes(type));
+const over = (on) => { if (on && !document.body.classList.contains('drop')) sounds.play('lift'); document.body.classList.toggle('drop', on); };
+for (const type of ['dragenter', 'dragover']) addEventListener(type, (e) => { if (holds(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; over(true); } });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) over(false); });
+addEventListener('dragend', () => { carried = null; over(false); });
+addEventListener('drop', (e) => {
+  over(false);
+  if (!holds(e)) return;
   e.preventDefault();
-  document.body.classList.toggle('drop', type === 'dragover');
-  if (type === 'drop') own(image(e.dataTransfer.files));
+  if (carried !== null) choose(carried); else dropped(e.dataTransfer);
 });
 addEventListener('paste', (e) => { const files = e.clipboardData?.files; if (files?.length) { e.preventDefault(); own(image(files)); } });
 
@@ -445,26 +540,53 @@ const LABELS = {
   contrast: () => `${Math.round(read('contrast') * 100)}%`,
   pen: () => `${read('pen').toFixed(2)} mm`,
   folds: () => (read('folds') ? `${read('folds').toFixed(1)}×` : 'none'),
-  speed: () => { player.speed = read('speed'); const v = player.linesPerSecond; return `${v < 10 ? v.toFixed(1) : Math.round(v)} /s`; },
+  speed: () => { player.speed = reel.speed = read('speed'); const v = deck === reel ? reel.rate : player.linesPerSecond; return `${v < 10 ? v.toFixed(1) : Math.round(v)} /s`; },
 };
 const labels = () => { for (const id in LABELS) { $(id).setAttribute('aria-valuetext', LABELS[id]()); filled($(id)); } };
 for (const id in LABELS) $(id).addEventListener('input', labels);
-for (const id of ['detail', 'contrast', 'pen', 'folds', 'mix']) $(id).addEventListener('change', () => make(player.part));
+for (const id of ['detail', 'contrast', 'pen', 'folds', 'mix']) $(id).addEventListener('change', () => make(deck.part));
 $('panel').addEventListener('submit', (e) => e.preventDefault());
 function tools(on) { player.tools = on; $('tools').setAttribute('aria-pressed', on); player.ask(); }
 $('tools').addEventListener('click', () => tools(!player.tools));
-$('scrub').addEventListener('input', () => { if (art) { player.play(false); player.seek((read('scrub') / 1000) * player.total); } });
-$('play').addEventListener('click', () => { photo(null, null); player.play(!player.playing); });
-$('fresh').addEventListener('click', () => { seed = 1 + Math.floor(Math.random() * 99999); make(calm ? 1 : 0, { play: !calm }); });
-$('compare').addEventListener('click', () => {
-  if ($('compare').getAttribute('aria-pressed') === 'true') photo(null, null);
-  else if (loaded.has(choice)) { player.play(false); photo(loaded.get(choice), 'full'); }
+$('scrub').addEventListener('input', () => {
+  const part = read('scrub') / 1000;
+  photo(null, null);
+  deck.play(false);
+  if (deck === reel) reel.seek(part); else if (art) player.seek(part * player.total);
+});
+$('play').addEventListener('click', () => { photo(null, null); deck.play(!deck.playing); });
+$('fresh').addEventListener('click', () => { seed = 1 + Math.floor(Math.random() * 99999); make(calm ? 1 : 0, { anew: true, play: !calm }); });
+$('compare').addEventListener('click', async () => {
+  if ($('compare').getAttribute('aria-pressed') === 'true') return photo(null, null);
+  const source = loaded.get(choice);
+  if (!source || $('sheet').classList.contains('working')) return;
+  const { frame } = reel;
+  deck.play(false);
+  if (deck === player) return photo(source, 'full');
+  await source.clip.read(reel.at);
+  if (reel.frame === frame && !reel.playing) photo(source.clip, 'full');
 });
 $('restore').addEventListener('click', () => {
   $('panel').reset();
   labels();
-  make(player.part);
+  make(deck.part);
 });
+
+/** Buttons tap, and a slider ticks as it moves, a little higher the further it is. */
+let ticked = 0;
+document.addEventListener('click', (e) => { if (e.isTrusted && e.target.closest?.('button,a')) sounds.play('tap'); });
+document.addEventListener('input', ({ target }) => {
+  if (target.type === 'radio') sounds.play('tick', { gain: 1.4 });
+  if (target.type !== 'range' || performance.now() - ticked < 45) return;
+  ticked = performance.now();
+  sounds.play('tick', { rate: 0.85 + (0.4 * (target.value - target.min)) / (target.max - target.min) });
+});
+function sounding() {
+  sign($('sound'), sounds.on ? 'sound1' : 'sound0');
+  $('sound').setAttribute('aria-pressed', sounds.on);
+}
+$('sound').addEventListener('click', () => { sounds.on = !sounds.on; sounding(); });
+sounding();
 
 // ---------------------------------------------------------------- saving
 
@@ -488,20 +610,22 @@ async function byHand(blob) {
 }
 
 async function save(kind) {
+  if (deck === reel) art = reel.art;
   if (!art) return;
   const button = $(kind);
   button.disabled = true;
   await new Promise((r) => setTimeout(r, 30)); // so the button is seen to change
-  const filename = `scuro-${choice === 'own' ? 'mine' : choice}-${seed}.${kind}`;
+  const filename = `scuro-${choice === 'own' ? 'mine' : choice}-${seed}${kind === 'film' ? '.mp4' : `${deck === reel ? `-${reel.at + 1}` : ''}.${kind}`}`;
   try {
-    const data = kind === 'svg' ? new Blob([svg()], { type: 'image/svg+xml' }) : await png();
-    if (!downloads) return await byHand(kind === 'png' ? data : null);
-    if (downloads === 'local') {
+    const data = kind === 'film' ? await film([...reel.frames], (share) => button.style.setProperty('--share', share)) : kind === 'svg' ? new Blob([svg()], { type: 'image/svg+xml' }) : await png();
+    if (!downloads && kind !== 'film') return await byHand(kind === 'png' ? data : null);
+    if (downloads === 'local' || !downloads) {
       const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: filename });
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 5000);
     } else await downloads.save({ filename, data });
     say(`Saved ${filename}`, { seen: false });
+    sounds.play('save');
     sign(button, 'tick');
     setTimeout(() => sign(button, kind), 1600);
   } catch (error) {
@@ -509,10 +633,12 @@ async function save(kind) {
     say('It was not saved.');
   } finally {
     button.disabled = false;
+    button.style.removeProperty('--share');
   }
 }
 $('png').addEventListener('click', () => save('png'));
 $('svg').addEventListener('click', () => save('svg'));
+$('film').addEventListener('click', () => save('film'));
 $('shut').addEventListener('click', () => $('keep').close());
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(svg()); sign($('copy'), 'tick'); } catch { $('keephow').textContent = 'Copying is blocked here.'; }
@@ -521,11 +647,23 @@ $('copy').addEventListener('click', async () => {
 // ----------------------------------------------------------------- start
 
 window.claude?.hot?.snapshot(() => ({ choice, seed, fields: SETTINGS.map((id) => setting(id).value), tools: player.tools, part: player.part, playing: player.playing }));
+/** Everything at once: one hand for the title, one for the sheet and its timeline, one for the pictures, and one for each side. */
+function arrive() {
+  const some = (...list) => list.flatMap((q) => [...document.querySelectorAll(q)]).filter((e) => e.getClientRects().length);
+  const letters = some('h1 svg g'), box = letters[0]?.getBoundingClientRect();
+  const ready = sketchIn([
+    { parts: letters, from: 0.12, to: 0.95 },
+    { parts: some('#sheet', '#play', '#scrub', '#count', '#pace', '#sound'), from: 0.1, to: 0.95 },
+    { parts: some('#tiles button'), from: 0.5, to: 1.1 },
+    { parts: some('#strip button'), from: 0.3, to: 1 },
+    { parts: some('.set>*'), from: 0.35, to: 1.1 },
+    { parts: some('#how li', 'footer a'), from: 0.6, to: 1.2 },
+  ], { letters: box, sheet: $('sheet').getBoundingClientRect(), seed: 1 + Math.floor(Math.random() * 1e6) });
+  delete document.documentElement.dataset.boot;
+  if (!calm) sounds.play('sketch', { late: 0.001 });
+  return ready;
+}
 const start = (was) => {
-  // A page that is only being updated comes straight back.
-  if (!was) boot = showBoot({ progress: () => share, longest: 5 });
-  else delete document.documentElement.dataset.boot;
-  boot?.opened.then(() => delete document.documentElement.dataset.boot);
   if (was?.fields) {
     // A visitor's own picture is not kept, so the page goes back to a sample.
     if (was.choice !== 'own') { choice = was.choice; seed = was.seed; }
@@ -534,7 +672,9 @@ const start = (was) => {
   }
   tiles();
   labels();
-  make(was?.fields ? was.part : calm ? 1 : 0, { newPicture: true, play: !calm && (was?.playing ?? true) });
+  // A page that is only being updated comes straight back.
+  if (was) delete document.documentElement.dataset.boot; else arrive();
+  make(was?.fields ? was.part : calm ? 1 : 0, { anew: true, play: !calm && (was?.playing ?? true) });
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
 </script>

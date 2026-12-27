@@ -1,6 +1,7 @@
 // Play, pause and seek a drawing on a canvas that follows the size of the page.
 
 import { ON_BLACK, Stage } from './stage.mjs';
+import { Undo } from './undo.mjs';
 
 const ratio = () => Math.min(3, Math.max(1, devicePixelRatio));
 
@@ -10,13 +11,16 @@ export class Player {
    * it, the light and the pen are drawn there, so they can reach past the sheet.
    * `desk` is how they look there. While the overlay is hidden they stay on the sheet.
    * `shape` is the element told the sheet's proportions, as --shape.
+   * With `calm`, a finished drawing is not erased before it is drawn again.
    */
-  constructor(page, { overlay = null, desk = ON_BLACK, shape = page, onPaint = () => {} } = {}) {
+  constructor(page, { overlay = null, desk = ON_BLACK, shape = page, calm = false, onPaint = () => {} } = {}) {
     this.page = page;
     this.stage = new Stage(page);
     this.overlay = overlay;
     this.desk = desk;
     this.shape = shape;
+    this.calm = calm;
+    this.undo = null; // while the drawing is being erased
     this.onPaint = onPaint;
     this.now = 0;
     this.playing = false;
@@ -34,6 +38,7 @@ export class Player {
   get lit() { return this.tools && this.now > 0; }
   get part() { return this.art ? this.now / this.total : 0; }
   get done() { return Boolean(this.art) && this.now >= this.total; }
+  get erasing() { return Boolean(this.undo?.left); }
   /** A picture has thousands of lines, so it plays faster to take about as long. */
   get quick() { return this.art && this.art.sections[0]?.name === 'patch' ? Math.max(1, this.total / 800) : 1; }
   /** Beats a second. */
@@ -49,32 +54,62 @@ export class Player {
 
   /** Take the drawing off the sheet. */
   clear() {
+    this.settle();
     this.playing = false;
     this.stage.art = null;
     this.now = 0;
     for (const c of [this.page, this.overlay]) if (c) c.width = c.width; // setting the size wipes a canvas
   }
 
-  /** Have the light come in from the middle of the sheet's width, `down` pixels below its top. */
-  enter(down) { const { width } = this.art.options; this.stage.from(width / 2, (down * width) / (this.page.clientWidth || 1)); }
+  seek(t) { this.settle(); this.now = Math.min(this.total, Math.max(0, t)); this.stage.still(); this.ask(); }
 
-  seek(t) { this.now = Math.min(this.total, Math.max(0, t)); this.stage.still(); this.ask(); }
-
+  /** A finished drawing is erased first, and then drawn again. */
   play(on = true) {
-    if (on && this.done) this.now = 0;
+    if (!on) this.settle();
+    else if (this.done) { if (this.calm) this.now = 0; else this.rub(); }
     this.playing = on;
-    cancelAnimationFrame(this.next);
-    if (on) { this.before = performance.now(); this.next = requestAnimationFrame((t) => this.frame(t)); }
+    this.run();
     this.ask();
+  }
+
+  /** Take the drawing off line by line. Resolves when the sheet is empty, or when something else is done with it. */
+  erase() {
+    if (!this.art || !this.now || document.hidden) return Promise.resolve();
+    this.playing = false;
+    this.undo ?? this.rub();
+    this.run();
+    return this.undo.over;
+  }
+
+  rub() {
+    this.settle();
+    this.from = this.now;
+    this.stage.still();
+    this.undo = new Undo(this.part, () => { this.now = 0; this.settle(); this.ask(); });
+  }
+
+  /** Stop erasing, wherever it has got to. */
+  settle() { this.undo?.finish(); this.undo = null; }
+
+  run() {
+    cancelAnimationFrame(this.next);
+    if (!this.playing && !this.undo) return;
+    this.before = performance.now();
+    this.next = requestAnimationFrame((t) => this.frame(t));
   }
 
   ask() { if (!this.queued) { this.queued = true; requestAnimationFrame(() => this.paint()); } }
 
   frame(stamp) {
-    if (!this.playing) return;
+    if (!this.playing && !this.undo) return;
     const dt = Math.min(0.1, Math.max(0, (stamp - this.before) / 1000));
     this.before = stamp;
-    if (this.art) {
+    if (this.undo) {
+      const left = this.undo.pass(dt);
+      this.now = this.from * left;
+      this.paint(dt);
+      if (!left) this.settle();
+    } else if (this.art) {
       // The first few lines go slowly enough to see what the light does.
       this.now = Math.min(this.total, this.now + dt * this.rate * Math.min(1, 0.1 + this.now / (10 * this.quick)));
       if (this.done) this.playing = false;
@@ -87,9 +122,9 @@ export class Player {
     this.queued = false;
     if (!this.art) return;
     // Slow playback shows the light exactly where it is. Fast playback lets it glide.
-    const fast = this.playing && dt ? Math.min(1, (this.rate * dt) / 3) : 0;
+    const rub = this.erasing, moves = dt && (rub || this.playing), fast = moves ? (rub ? 1 : Math.min(1, (this.rate * dt) / 3)) : 0;
     const past = Boolean(this.overlay?.clientWidth);
-    const line = this.stage.paint(this.now, { tools: this.lit && !past, glide: 1 - fast * Math.exp(-dt / 0.07), dt: this.playing ? dt : 0 });
+    const line = this.stage.paint(this.now, { tools: this.lit && !past, glide: 1 - fast * Math.exp(-dt / 0.07), dt: moves ? dt : 0, rub });
     if (past) this.paintOver();
     this.onPaint(line);
   }

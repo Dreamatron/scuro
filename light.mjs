@@ -57,17 +57,3 @@ export function paintPoint(c, [x, y], { px = 0, look = ON_PAPER, alpha = 1 } = {
   c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); c.fill();
   c.restore();
 }
-
-/** The same light along any line of points, as bright from end to end. */
-export function paintBeam(c, points, { px = 1, look = ON_BLACK, alpha = 1 } = {}) {
-  c.save();
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  c.beginPath();
-  for (const [x, y] of points) c.lineTo(x, y);
-  for (const [, pixels, strength] of [...GLOW, CORE]) {
-    c.lineWidth = pixels * px;
-    c.strokeStyle = strength === 1 ? `rgba(${look.core},${alpha})` : `rgba(${look.halo},${strength * look.glow * alpha})`;
-    c.stroke();
-  }
-  c.restore();
-}
