@@ -332,7 +332,7 @@ export class Scribble {
     const dt = this.last === undefined ? 0 : clamp((now - this.last) / 1000, 0, 0.05), { c } = this;
     this.last = now;
     // It follows the work, no faster than hands could.
-    this.amount = Math.min(1, this.amount + Math.min(dt * (this.tell ? 2.6 : 1.5), (this.want - this.amount) * (this.tell ? 1 : 1 - Math.exp(-dt * 9))));
+    this.amount = Math.min(1, this.amount + Math.min(dt * (this.tell ? 2.6 : 1.5), Math.max(0, this.want - this.amount) * (this.tell ? 1 : 1 - Math.exp(-dt * 9))));
     this.rub(this.amount);
     if (this.tell && this.amount > 0.9) {
       this.closing += dt;

@@ -277,46 +277,56 @@ function photo(source, how) {
   $('compare').setAttribute('aria-pressed', how === 'full');
 }
 
-/** How far the work is, 0 to 1, or null when there is none. `cover` is how much of the photo is taken off. */
-function busy(amount, cover = amount) {
+/** How far the work is, 0 to 1, or null when there is none. `clear` is how far the sheet may be cleared for it. */
+function busy(amount, clear = amount) {
   const share = amount ?? 1;
   $('work').hidden = amount === null;
   $('work').setAttribute('aria-valuenow', Math.round(share * 100));
   $('work').style.setProperty('--share', share);
-  block.set(cover ?? 1);
+  block.set(clear ?? 1);
+  if (due) deck.follow(clear ?? 1);
 }
 
-/** Take the old drawing off, line by line. If the new one is not there by then, its photo shows and is taken off stroke by stroke until it is. */
+/**
+ * Clear the sheet for the next drawing. The one on it is erased line by line while the next is worked out, and leaves bare paper.
+ * Only a sheet nothing was ever drawn on shows the photo, which is taken off stroke by stroke.
+ * With less motion nothing is erased, and the photo stands on the sheet until the drawing is there.
+ */
 async function wipe(source, me, wait) {
-  if (!calm) await deck.erase();
+  if (!calm) await deck.erase(deck.undo?.share ?? 0);
   if (me !== job) return;
   sounds.loop('rub', 0);
   sounds.loop('hatch', 0);
-  $('sheet').classList.toggle('paper', Boolean(deck.art)); // what was drawn on stays paper, and the photo comes up on it
+  if (deck.art) $('sheet').classList.add('paper');
+  const fresh = !$('sheet').classList.contains('paper');
   reel.clear();
   player.clear();
-  $('stage').style.setProperty('--shape', `${source.width}/${source.height}`);
   $('count').textContent = '';
   sign($('play'), 'play');
   $('play').title = '';
   $('scrub').value = 0;
   filled($('scrub'));
   if (wait.over) return;
-  photo(source, 'faint');
   $('sheet').classList.add('working');
+  if (block.on || !(fresh || calm)) return; // a photo that is being taken off goes on being, whatever comes next
+  shape(source);
+  photo(source, 'faint');
   if (!calm) { block.begin(source.canvas); sounds.loop('scribble', 1); }
 }
 
-/** The old drawing is gone and the last of the paper goes in: the new one can begin. Resolves to whether it still should. */
-async function ready(me, wait) {
+const shape = ({ width, height }) => $('stage').style.setProperty('--shape', `${width}/${height}`);
+
+/** What was on the sheet is gone, to the last line: the new drawing can begin. Resolves to whether it still should. */
+async function ready(source, me, wait) {
   wait.over = true;
   await wait.wiped;
   const covered = block.on;
-  if (me === job && covered) await block.end();
+  if (me === job && covered) { await block.end(); $('sheet').classList.add('paper'); }
   if (me !== job) return false;
   due = null;
   sounds.loop('scribble', 0);
   photo(null, null);
+  shape(source);
   // The paper is all over the photo and comes off next: a photo still fading out would show again.
   if (covered) $('photo').width = 0;
   return true;
@@ -332,7 +342,7 @@ async function make(at, { anew = false, play = deck.playing } = {}) {
   halt = null;
   say('Working out the lines', { seen: false });
   busy(0);
-  if (due) { photo(null, null); if (!calm) deck.erase(); }
+  if (due) { if (!block.on) photo(null, null); if (!calm) deck.erase(0); }
   try {
     const source = await picture(choice);
     if (me !== job) return;
@@ -343,16 +353,16 @@ async function make(at, { anew = false, play = deck.playing } = {}) {
     if (!next.strokes.length) throw new Error('blank');
     busy(null);
     say();
-    if (!(await ready(me, wait))) return;
+    if (!(await ready(source, me, wait))) return;
     art = next;
     reel.clear();
     shown = { choice, seed, source };
   } catch (error) {
     wait.over = true;
+    if (me === job) busy(null);
     await wait.wiped;
     if (me !== job) return;
     due = null;
-    busy(null);
     sounds.loop('scribble', 0);
     block.stop();
     $('sheet').classList.remove('working');
@@ -401,7 +411,8 @@ async function animate(source, me, wait) {
   const drawn = async (k, frame) => {
     if (me !== job) return;
     if (!k) {
-      if (!(await ready(me, wait))) return;
+      busy(0, 1);
+      if (!(await ready(source, me, wait))) return;
       player.clear();
       reel.open(clip.count);
       onDeck(reel);

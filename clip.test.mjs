@@ -107,6 +107,31 @@ test('erasing goes from everything to nothing, slowly at first', async () => {
   await undo.over;
 });
 
+test('erasing goes along with the work on the next drawing', () => {
+  /** How long it takes when the work is done after so many seconds, and what was left on the sheet then. */
+  const run = (work) => {
+    const undo = new Undo(1, () => {}, 0);
+    let t = 0, last = 1, then = null;
+    while (undo.left) {
+      t += 1 / 60;
+      undo.share = Math.min(1, t / work);
+      const left = undo.pass(1 / 60);
+      assert.ok(left < last || !left, 'it never stands still');
+      last = left;
+      if (undo.share === 1) then ??= left;
+    }
+    undo.finish();
+    return [t, then];
+  };
+  for (const work of [0.1, 1, 2, 3]) {
+    const [took, left] = run(work);
+    assert.ok(took < work + 1.1, `${work} s of work: over after ${took.toFixed(2)} s`);
+    assert.ok(work < 1 || took > work - 0.1, `${work} s of work: over already after ${took.toFixed(2)} s`);
+    if (work >= 1) assert.ok(left < 0.65, `${work} s of work: ${left.toFixed(2)} left`);
+  }
+  assert.ok(run(60)[0] < 3.8, 'slow work does not hold it up for ever');
+});
+
 test('every sound the page asks for is there', async () => {
   const page = await readFile(new URL('./index.html', import.meta.url), 'utf8'), levels = await readFile(new URL('./sounds.mjs', import.meta.url), 'utf8');
   const asked = new Set([...page.matchAll(/sounds\.(?:play|loop)\('([a-z]+)'/g)].map((m) => m[1]));

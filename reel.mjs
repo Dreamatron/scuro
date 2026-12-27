@@ -60,18 +60,20 @@ export class Reel {
     this.ask();
   }
 
-  /** Take the drawing that is on the sheet off, line by line. Resolves when the sheet is empty, or when something else is done with it. */
-  erase() {
-    if (this.undo) return this.undo.over;
+  /** Take the drawing that is on the sheet off, line by line, as Player does. */
+  erase(share = 1) {
+    if (this.undo) { this.follow(share); return this.undo.over; }
     const { frame, part } = this;
     if (!frame || document.hidden) return Promise.resolve();
     this.play(false);
     this.draw();
-    this.undo = Object.assign(new Undo(1, () => { this.shown = null; this.settle(); }), { from: part, i: frame.widths.length, at: frame.points.length });
+    this.undo = Object.assign(new Undo(1, () => { this.shown = null; this.settle(); }, share), { from: part, i: frame.widths.length, at: frame.points.length });
     this.before = performance.now();
     this.next = requestAnimationFrame((t) => this.rub(t, frame));
     return this.undo.over;
   }
+
+  follow(share) { if (this.undo) this.undo.share = share; }
 
   /** Stop erasing. The nicked drawing has to be drawn anew. */
   settle() { if (this.undo) { this.undo.finish(); this.undo = this.shown = null; cancelAnimationFrame(this.next); } }

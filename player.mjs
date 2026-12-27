@@ -72,20 +72,26 @@ export class Player {
     this.ask();
   }
 
-  /** Take the drawing off line by line. Resolves when the sheet is empty, or when something else is done with it. */
-  erase() {
+  /**
+   * Take the drawing off line by line, no faster than the next one is worked out: `share` of it is, 0 to 1.
+   * Resolves when the sheet is empty, or when something else is done with it.
+   */
+  erase(share = 1) {
     if (!this.art || !this.now || document.hidden) return Promise.resolve();
     this.playing = false;
-    this.undo ?? this.rub();
+    if (this.undo) this.follow(share); else this.rub(share);
     this.run();
     return this.undo.over;
   }
 
-  rub() {
+  /** So much of the next drawing is worked out now. */
+  follow(share) { if (this.undo) this.undo.share = share; }
+
+  rub(share) {
     this.settle();
     this.from = this.now;
     this.stage.still();
-    this.undo = new Undo(this.part, () => { this.now = 0; this.settle(); this.ask(); });
+    this.undo = new Undo(this.part, () => { this.now = 0; this.settle(); this.ask(); }, share);
   }
 
   /** Stop erasing, wherever it has got to. */

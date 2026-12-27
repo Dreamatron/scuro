@@ -106,7 +106,7 @@ of colours. Where the picture cuts, all points start afresh.
 | `shadows.mjs`, `maps.mjs` | Finding the shadow shapes and the core shadow |
 | `picture-job.mjs`, `picture-worker.mjs` | Work the drawing out in the background, with progress |
 | `player.mjs`, `stage.mjs` | Play it back on a sheet that fits any screen |
-| `undo.mjs` | Erases the old drawing first, the last line before the others |
+| `undo.mjs` | Erases the old drawing, the last line first, while the next one is worked out |
 | `clip.mjs`, `follow.mjs` | Read a video frame by frame, and track what moves in it |
 | `clip-job.mjs`, `clip-worker.mjs` | Draw its frames on several processor cores at once |
 | `packed.mjs`, `reel.mjs`, `movie.mjs` | Keep the drawings small, play them, and save them as an MP4 |
