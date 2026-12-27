@@ -261,9 +261,9 @@ let due = null;
 
 async function picture(id) {
   if (!loaded.has(id)) {
-    const answer = await fetch(`./samples/${id}.webp`);
+    const { clip } = SAMPLES.find((s) => s.id === id), answer = await fetch(`./samples/${id}.${clip ? 'mp4' : 'webp'}`);
     if (!answer.ok) throw new Error(`Sample ${id} did not load (${answer.status})`);
-    loaded.set(id, await readPicture(await answer.blob()));
+    loaded.set(id, await (clip ? moving : readPicture)(await answer.blob()));
   }
   return loaded.get(id);
 }
@@ -276,7 +276,7 @@ function photo(source, how) {
   $('compare').setAttribute('aria-pressed', how === 'full');
 }
 
-/** How far the work is, 0 to 1, or null when there is none. `cover` is how far the photo is scribbled over. */
+/** How far the work is, 0 to 1, or null when there is none. `cover` is how much of the photo is taken off. */
 function busy(amount, cover = amount) {
   const share = amount ?? 1;
   $('work').hidden = amount === null;
@@ -285,7 +285,7 @@ function busy(amount, cover = amount) {
   block.set(cover ?? 1);
 }
 
-/** Take the old drawing off, line by line. If the new one is not there by then, the photo is scribbled over until it is. */
+/** Take the old drawing off, line by line. If the new one is not there by then, its photo shows and is taken off stroke by stroke until it is. */
 async function wipe(source, me, wait) {
   if (!calm) await deck.erase();
   if (me !== job) return;
@@ -302,7 +302,7 @@ async function wipe(source, me, wait) {
   if (wait.over) return;
   photo(source, 'faint');
   $('sheet').classList.add('working');
-  if (!calm) { block.begin(); sounds.loop('scribble', 1); }
+  if (!calm) { block.begin(source.canvas); sounds.loop('scribble', 1); }
 }
 
 /** The old drawing is gone and the last of the paper goes in: the new one can begin. Resolves to whether it still should. */
@@ -400,6 +400,7 @@ async function animate(source, me, wait) {
       player.clear();
       reel.open(clip.count);
       onDeck(reel);
+      $('film').disabled = !reel.whole; // a film has all of its drawings
       $('sheet').classList.remove('working');
       block.stop();
       shown = { choice, seed, source };
@@ -410,6 +411,7 @@ async function animate(source, me, wait) {
   };
   if (!(await drawClip(clip, options(source, 0.7), { mix: setting('mix').value, drawn, signal, starting: (share) => { if (me === job) busy(0, share); } })) || me !== job) return;
   busy(null);
+  $('film').disabled = false;
   say();
   sounds.play('done');
   if (reel.following && !calm) reel.play();
@@ -450,7 +452,7 @@ function showFrame(at) {
 function tiles() {
   const list = [...(loaded.has('own') ? [{ id: 'own', name: 'Your picture' }] : []), ...SAMPLES];
   while ($('pick').nextElementSibling) $('pick').nextElementSibling.remove();
-  $('tiles').append(...list.map(({ id, name }) => {
+  $('tiles').append(...list.map(({ id, name, clip }) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.title = name;
@@ -460,8 +462,8 @@ function tiles() {
       const c = document.createElement('canvas'), from = loaded.get('own').canvas;
       c.width = from.width; c.height = from.height; c.getContext('2d').drawImage(from, 0, 0);
       b.append(c);
-      if (loaded.get('own').clip) sign(b, 'play');
     } else b.append(Object.assign(new Image(), { src: `./samples/${id}.webp`, alt: '' }));
+    if (clip ?? loaded.get(id)?.clip) sign(b, 'play');
     b.onclick = () => choose(id);
     b.draggable = true;
     b.ondragstart = () => { carried = id; };
@@ -477,9 +479,14 @@ function choose(id) {
   make(calm ? 1 : 0, { anew: true, play: !calm });
 }
 
-/** A file as a picture, or else as a clip, with its first frame as the picture. */
+/** A file as a picture, or else as a clip. */
 async function given(file) {
   if (!file.type.startsWith('video/')) try { return await readPicture(file); } catch (error) { if (file.type.startsWith('image/')) throw error; }
+  return moving(file);
+}
+
+/** A clip, with its first frame as the picture. */
+async function moving(file) {
   const clip = await openClip(file, innerWidth < 700 ? 480 : 640), { width, height } = clip, canvas = document.createElement('canvas');
   await clip.read(0);
   canvas.width = width; canvas.height = height; canvas.getContext('2d').drawImage(clip.canvas, 0, 0);
@@ -632,7 +639,7 @@ async function save(kind) {
     console.error(error);
     say('It was not saved.');
   } finally {
-    button.disabled = false;
+    button.disabled = kind === 'film' && !reel.whole;
     button.style.removeProperty('--share');
   }
 }

@@ -22,5 +22,9 @@ export function blur(src, w, h, sigma) {
       for (let x = 0; x < w; x++) { a[row + x] = sums[x] / n; sums[x] += b[next + x] - b[gone + x]; }
     }
   }
+  // The running sums round off, which can leave a flat area a hair below its lowest value.
+  let least = Infinity;
+  for (const v of src) if (v < least) least = v;
+  for (let i = 0; i < a.length; i++) if (a[i] < least) a[i] = least;
   return a;
 }

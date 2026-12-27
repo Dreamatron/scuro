@@ -1,6 +1,6 @@
 // The page draws itself. Long guide lines cross the window, then quick loose strokes sketch every
 // part where it stands: letters, frames, sliders, signs. Each part comes in clean under its
-// strokes, and they fade. A sheet of paper is scribbled in white while its picture is worked out.
+// strokes, and they fade. A photo is taken off its sheet in white strokes while its lines are worked out.
 
 import { random } from './ruler-lines.mjs';
 
@@ -9,6 +9,7 @@ const smooth = (v) => { const t = clamp(v); return t * t * (3 - 2 * t); };
 /** A pen leaves fast and slows into its end. */
 const flick = (v) => 1 - (1 - clamp(v)) ** 2.4;
 const STEP = 7; // px between the points of a stroke
+const PENS = 12, NIB = 0.72; // widths of the strokes that take a photo off, and px from one to the next
 const HOLD = 0.3, FADE = 0.5; // seconds a part's strokes stay once it is there, and take to go
 
 // ------------------------------------------------------------- strokes
@@ -202,35 +203,102 @@ export function sketchIn(hands, { letters = null, sheet = null, seed = 7 } = {})
 
 // ------------------------------------------------------------ the sheet
 
-/** A sheet of paper that is scribbled in, in white, as far as the work on its picture has come. */
-export class Scribble {
-  constructor(canvas, { paper = '#fbfbf8' } = {}) { Object.assign(this, { canvas, paper, on: false, amount: 0, want: 0, run: 0 }); }
-
-  /** Patches of quick zigzag, from the middle of the sheet outward, in the canvas's own pixels. */
-  plan() {
-    const { canvas } = this, dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight, rand = random(++this.run), cell = clamp(Math.sqrt(w * h) / 5.4, 54, 150);
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    const cols = Math.max(2, Math.round(w / cell)), rows = Math.max(2, Math.round(h / cell)), patches = [], gap = 6.5;
-    for (let pass = 0; pass < 2; pass++) for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
-      const x = ((q + rand.range(0.3, 0.7)) * w) / cols, y = ((r + rand.range(0.3, 0.7)) * h) / rows, turn = rand.range(-1.15, -0.35) + (pass ? rand.sign() * 0.5 : 0), wide = (w / cols) * rand.range(0.62, 0.9), tall = (h / rows) * rand.range(0.62, 0.9);
-      const [co, si] = [Math.cos(turn), Math.sin(turn)], points = [], n = Math.ceil((2 * tall) / gap);
-      for (let i = 0; i <= n; i++) {
-        const u = (i % 2 ? 1 : -1) * wide * rand.range(0.8, 1.12), v = -tall + i * gap + rand.range(-1.5, 1.5);
-        points.push([x + u * co - v * si, y + u * si + v * co]);
-      }
-      patches.push({ points: even(points), done: 0, key: pass * 0.85 + Math.hypot(x / w - 0.5, y / h - 0.5) + rand() * 0.45, width: rand.range(2.2, 4.6) });
+/** Which way the forms of a picture run, everywhere on it, and how light and how plain it is there. */
+function forms(picture, w, h) {
+  const k = 150 / Math.max(w, h), cols = Math.max(8, Math.round(w * k)), rows = Math.max(8, Math.round(h * k)), n = cols * rows;
+  const small = document.createElement('canvas'), c = small.getContext('2d', { willReadFrequently: true });
+  small.width = cols; small.height = rows;
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(picture, 0, 0, cols, rows);
+  const { data } = c.getImageData(0, 0, cols, rows), light = Float32Array.from({ length: n }, (_, i) => (0.3 * data[4 * i] + 0.59 * data[4 * i + 1] + 0.11 * data[4 * i + 2]) / 255);
+  const at = (x, y) => Math.min(rows - 1, Math.max(0, y)) * cols + Math.min(cols - 1, Math.max(0, x));
+  const soften = (v, times) => {
+    for (let k = 0; k < times; k++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      const from = v.slice();
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) v[y * cols + x] = (from[at(x - 2 * dx, y - 2 * dy)] + from[at(x - dx, y - dy)] + from[at(x, y)] + from[at(x + dx, y + dy)] + from[at(x + 2 * dx, y + 2 * dy)]) / 5;
     }
-    this.patches = patches.sort((a, b) => a.key - b.key);
+    return v;
+  };
+  // Twice the angle, so that a line and the same line the other way round are one direction.
+  const co = new Float32Array(n), si = new Float32Array(n), busy = new Float32Array(n);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const i = y * cols + x, gx = light[at(x + 1, y)] - light[at(x - 1, y)], gy = light[at(x, y + 1)] - light[at(x, y - 1)];
+    co[i] = gy * gy - gx * gx; si[i] = -2 * gx * gy; busy[i] = Math.hypot(gx, gy);
+  }
+  soften(co, 3); soften(si, 3); soften(busy, 2); soften(light, 1);
+  const cell = (x, y) => at(Math.floor(x * k), Math.floor(y * k));
+  return {
+    light: (x, y) => light[cell(x, y)], busy: (x, y) => Math.min(1, busy[cell(x, y)] * 9),
+    /** The direction at a place. Where the picture has none, the strokes sway. */
+    way(x, y) {
+      const i = cell(x, y), sway = 2 * (-0.7 + 0.55 * Math.sin((x * 5.1 + y * 2.3) / w + 1) + 0.35 * Math.sin((y * 7.3 - x * 3.1) / h)), much = 0.0016;
+      return Math.atan2(si[i] + much * Math.sin(sway), co[i] + much * Math.cos(sway)) / 2;
+    },
+  };
+}
+
+/** A photo goes from its sheet stroke by stroke, as far as the work on its drawing has come: along its own forms, the lights first and the shadows last. */
+export class Scribble {
+  constructor(canvas, { paper = '#fbfbf8' } = {}) { Object.assign(this, { canvas, paper, on: false, amount: 0, want: 0, run: Math.floor(Math.random() * 1e6) }); }
+
+  plan(picture) {
+    const { canvas } = this, dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight, size = Math.sqrt(w * h), rand = random(++this.run), form = forms(picture, w, h);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const step = 6, gap = Math.max(6, size / 95), a = [rand() * 7, rand() * 7, rand() * 7], strokes = [];
+    for (let row = 0; row * gap < h; row++) for (let col = 0; col * gap < w; col++) {
+      const x = (col + rand()) * gap, y = (row + rand()) * gap, busy = form.busy(x, y), long = (size * (0.07 + 0.2 * rand() ** 2) * (1.25 - 0.75 * busy)) / step, back = Math.floor(long * rand()), points = [];
+      for (const sign of [-1, 1]) {
+        let px = x, py = y, before = null;
+        const side = [];
+        for (let i = sign < 0 ? back : Math.ceil(long) - back; i > 0; i--) {
+          let turn = form.way(px, py);
+          if (before === null ? sign < 0 : Math.cos(turn - before) < 0) turn += Math.PI;
+          // A hand rounds a corner.
+          before = before === null ? turn : before + 0.45 * Math.atan2(Math.sin(turn - before), Math.cos(turn - before));
+          turn = before;
+          px += step * Math.cos(turn); py += step * Math.sin(turn);
+          side.push([px, py]);
+          if (px < -9 || py < -9 || px > w + 9 || py > h + 9) break;
+        }
+        if (sign < 0) points.push(...side.reverse(), [x, y]); else points.push(...side);
+      }
+      if (points.length < 3) continue;
+      if (rand() < 0.2) points.reverse();
+      const tide = Math.sin((x * 4.3) / w + a[0]) * Math.sin((y * 3.7) / h + a[1]) + 0.5 * Math.sin((x * 9 + y * 7) / size + a[2]);
+      strokes.push({ points, done: 0, key: 0.62 * (1 - form.light(x, y)) + 0.13 * tide + 0.22 * rand(), pen: (0.3 + 0.7 * rand()) * (1 - 0.6 * busy), long: rand.range(0.25, 0.6) });
+    }
+    strokes.sort((p, q) => p.key - q.key).forEach((s, i) => { s.start = (0.84 * i) / strokes.length; s.share = 0.16 * (0.5 + 0.5 * rand()); });
+    this.strokes = strokes;
     this.c = canvas.getContext('2d');
     this.c.scale(dpr, dpr);
     this.c.lineCap = this.c.lineJoin = 'round';
     this.c.strokeStyle = this.paper;
     this.size = [w, h];
+    this.wide = size / 820;
   }
 
-  begin() {
+  /** Go on with every stroke that is under way, `amount` 0 to 1 of the whole. */
+  rub(amount) {
+    const pens = Array.from({ length: PENS }, () => new Path2D());
+    for (const s of this.strokes) {
+      if (s.start > amount) break;
+      const { points, done } = s, to = Math.round(flick((amount - s.start) / s.share) * (points.length - 1));
+      if (to <= done) continue;
+      // It lands quickly and lifts slowly, so it is widest a little way in.
+      for (let i = done + 1, before = -1; i <= to; i++) {
+        const v = i / points.length, press = Math.min(1, (i + 0.5) / 4, (1 - v) / s.long), pen = Math.min(PENS - 1, Math.floor(s.pen * press * PENS));
+        if (pen !== before) pens[pen].moveTo(...points[i - 1]);
+        pens[pen].lineTo(...points[i]);
+        before = pen;
+      }
+      s.done = to;
+    }
+    pens.forEach((path, i) => { this.c.lineWidth = (1 + NIB * i) * this.wide; this.c.stroke(path); });
+  }
+
+  begin(picture) {
     Object.assign(this, { on: true, amount: 0, want: 0, closing: 0, last: undefined });
-    this.plan();
+    this.plan(picture);
     cancelAnimationFrame(this.next);
     this.next = requestAnimationFrame((t) => this.frame(t));
   }
@@ -255,21 +323,12 @@ export class Scribble {
 
   frame(now) {
     if (!this.on) return;
-    const dt = this.last === undefined ? 0 : clamp((now - this.last) / 1000, 0, 0.05), { c, patches } = this;
+    const dt = this.last === undefined ? 0 : clamp((now - this.last) / 1000, 0, 0.05), { c } = this;
     this.last = now;
     // It follows the work, no faster than hands could.
     this.amount = Math.min(1, this.amount + Math.min(dt * (this.tell ? 2.6 : 1.5), (this.want - this.amount) * (this.tell ? 1 : 1 - Math.exp(-dt * 9))));
-    const together = 0.22, each = (1 - together) / patches.length;
-    patches.forEach((p, i) => {
-      const to = Math.floor(clamp((this.amount - i * each) / together) * (p.points.length - 1));
-      if (to <= p.done) return;
-      c.lineWidth = p.width;
-      c.beginPath(); c.moveTo(...p.points[p.done]);
-      for (let k = p.done + 1; k <= to; k++) c.lineTo(...p.points[k]);
-      c.stroke();
-      p.done = to;
-    });
-    if (this.tell && this.amount > 0.8) {
+    this.rub(this.amount);
+    if (this.tell && this.amount > 0.9) {
       this.closing += dt;
       c.save(); c.globalAlpha = clamp(this.closing / 0.16) ** 2; c.fillStyle = this.paper; c.fillRect(0, 0, ...this.size); c.restore();
       if (this.closing >= 0.16) { const tell = this.tell; this.tell = null; this.on = false; tell(); return; }

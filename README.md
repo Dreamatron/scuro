@@ -115,7 +115,7 @@ of colours. Where the picture cuts, all points start afresh.
 | `sounds.mjs`, `sound-cuts.mjs`, `sounds/` | Pencil, paper and eraser. The sounds were made with GPT |
 | `lettering.mjs`, `icons.mjs` | The title, and the signs that stand in for words |
 | `story.mjs` | How it works, told without words |
-| `samples.mjs`, `samples/` | The pictures the page offers |
+| `samples.mjs`, `samples/` | The pictures, and any videos, that the page offers |
 
 The page says as little as it can. Each sign keeps its name in `aria-label` and
 `title`, and only a problem is ever put into words. With reduced motion, the

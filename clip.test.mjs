@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { AHEAD, Follower, motion } from './follow.mjs';
+import { blur } from './maps.mjs';
 import { mp4, yuv } from './movie.mjs';
 import { pack, unpack } from './packed.mjs';
 import { CUTS } from './sound-cuts.mjs';
@@ -18,6 +19,8 @@ function scene(dx = 0, dy = 0, list = spots) {
   }
   return out;
 }
+/** One soft dot on a ground that is the same all over. */
+const dot = (x, ground, much) => Float32Array.from({ length: W * H }, (_, i) => ground + much * Math.exp(-(((i % W) - x) ** 2 + (Math.floor(i / W) - 50) ** 2) / 9));
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 test('points ride along with what moves, and keep their keys', () => {
@@ -29,6 +32,16 @@ test('points ride along with what moves, and keep their keys', () => {
   assert.ok(Math.abs(middle(both.map((p) => (p.x - from.get(p.key).x) * W)) - 6) < 0.5);
   assert.ok(Math.abs(middle(both.map((p) => (p.y - from.get(p.key).y) * H)) - 2) < 0.4);
   assert.ok(frames > 7 + AHEAD - 1);
+});
+
+test('a dot moving on white paper keeps its tones', () => {
+  // The averages over the white used to come out a hair below nothing, and the root of that is no number.
+  const follower = new Follower({ width: W, height: H, size: 200 });
+  for (let k = 0; k < 5; k++) assert.ok(follower.add(dot(60 + k, 1, -0.9)).every(Number.isFinite), `frame ${k}`);
+});
+
+test('an average is never lower than the lowest value', () => {
+  for (const sigma of [2, 7, 16]) assert.ok(blur(dot(55, 0, 1), W, H, sigma).every((v) => v >= 0), `${sigma} cells wide`);
 });
 
 test('a cut lets every point go', () => {

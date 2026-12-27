@@ -44,6 +44,8 @@ export class Reel {
   get part() { return this.undo ? this.undo.from * this.undo.left : this.count > 1 ? this.at / (this.count - 1) : 0; }
   get erasing() { return Boolean(this.undo?.left); }
   get done() { return false; }
+  /** Whether every drawing is there. */
+  get whole() { return this.frames.length === this.count; }
   /** Drawings a second: at the middle of the slider, as fast as the clip itself. */
   get rate() { return FPS * 2 ** ((this.speed - 55) / 22); }
 
